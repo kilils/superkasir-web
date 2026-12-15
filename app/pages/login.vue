@@ -7,7 +7,8 @@ useHead({ title: 'Masuk — SuperKasir' })
 interface StaffItem { id: string; name: string; role: Role; isDefaultPin: boolean }
 const { device, headers, forget } = useDevice()
 const session = useSession()
-const info = ref<{ store: { name: string; address: string }; staff: StaffItem[] } | null>(null)
+interface LoginInfo { store: { name: string; address: string }; branch?: { name: string; multi: boolean }; staff: StaffItem[] }
+const info = ref<LoginInfo | null>(null)
 const selected = ref<StaffItem | null>(null)
 const pin = ref('')
 const busy = ref(false)
@@ -62,7 +63,7 @@ watch(pin, (v) => { if (v.length === 6) submit() })
         <StoreLogo class="h-12 w-12" />
         <div>
           <h1 class="text-xl font-bold leading-tight">{{ info?.store.name ?? 'SuperKasir' }}</h1>
-          <p class="text-sm text-ink-2">{{ device?.name }} · {{ device?.code }}</p>
+          <p class="text-sm text-ink-2"><template v-if="info?.branch?.multi"><b class="text-maroon" data-testid="login-branch">Cabang {{ info.branch.name }}</b> · </template>{{ device?.name }} · {{ device?.code }}</p>
         </div>
       </div>
       <h2 class="font-semibold mb-3">Siapa yang bertugas?</h2>

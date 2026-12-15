@@ -44,7 +44,10 @@ export const useKitchen = defineStore('kitchen', {
     async load() {
       try {
         const since = new Date(Date.now() - 6 * 3600_000).toISOString()
-        const rows = await sbQuery<Ticket[]>(useSupabase().from('kitchen_tickets').select('*')
+        const branchId = useSession().branch?.id
+        let q = useSupabase().from('kitchen_tickets').select('*')
+        if (branchId) q = q.eq('branch_id', branchId)
+        const rows = await sbQuery<Ticket[]>(q
           .or(`status.in.(NEW,COOKING,READY,CANCELLED),and(status.eq.SERVED,served_at.gte.${since})`)
           .order('created_at').limit(300))
         this.tickets = rows
@@ -101,7 +104,7 @@ export function watchKitchen() {
   if (!channel) {
     const sb = useSupabase()
     channel = sb.channel('kitchen-tickets')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'kitchen_tickets' }, (payload) => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'kitchen_tickets', ...branchFilter() }, (payload) => {
         if (payload.new && 'id' in payload.new) store.upsert(payload.new as Ticket)
       })
       .subscribe((status) => {

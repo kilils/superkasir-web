@@ -21,7 +21,8 @@ describe('Tahap 3: kelola menu & stok', () => {
       category_id: cat.id, name: 'Es Kopi Susu', price: 15000, track_stock: true, initial_stock: 20,
       channel_prices: [{ channel_id: ch.id, price: 16000 }], group_ids: [g.id],
     }])
-    expect(p.stock).toBe(20)
+    const stockOf = async (id: string) => (await db.one(`select stock from product_branches where product_id = $1`, [id])).stock
+    expect(await stockOf(p.id)).toBe(20)
     expect((await db.one(`select price from product_channel_prices where product_id = $1`, [p.id])).price).toBe('16000')
     expect((await db.one(`select count(*)::int n from product_modifier_groups where product_id = $1`, [p.id])).n).toBe(1)
     const mv = await db.one(`select delta, reason, note from stock_movements where product_id = $1`, [p.id])
@@ -30,7 +31,8 @@ describe('Tahap 3: kelola menu & stok', () => {
     // Ubah: stok tidak ikut berubah lewat save_product, harga channel dikosongkan
     const p2 = await db.one(`select (public.save_product($1)).*`, [{ id: p.id, name: 'Es Kopi Susu Aren', price: 17000,
       track_stock: true, initial_stock: 999, channel_prices: [], group_ids: [] }])
-    expect(p2).toMatchObject({ name: 'Es Kopi Susu Aren', stock: 20 })
+    expect(p2).toMatchObject({ name: 'Es Kopi Susu Aren' })
+    expect(await stockOf(p.id)).toBe(20)
     expect((await db.one(`select count(*)::int n from product_channel_prices where product_id = $1`, [p.id])).n).toBe(0)
   }))
 
@@ -40,7 +42,7 @@ describe('Tahap 3: kelola menu & stok', () => {
     await db.asUser(a.staff.CASHIER.auth)
     await rejects(db, `select public.save_product($1)`, [{ name: 'X', price: 1 }], /Akses ditolak/)
     await db.asUser(a.staff.ADMIN.auth)
-    await rejects(db, `update products set stock = 99 where id = $1`, [teh.id], /permission denied/)
+    await rejects(db, `update product_branches set stock = 99 where product_id = $1`, [teh.id], /permission denied/)
     // Kolom lain tetap boleh diubah Admin secara langsung
     await db.q(`update products set is_active = false where id = $1`, [teh.id])
   }))
@@ -61,9 +63,9 @@ describe('Tahap 3: kelola menu & stok', () => {
     await db.asUser(a.staff.ADMIN.auth)
     await rejects(db, `select public.adjust_stock($1, 'RESTOCK', 5, '')`, [teh.id], /tidak dilacak/)
     await db.q(`update products set track_stock = true where id = $1`, [teh.id])
-    expect((await db.one(`select (public.adjust_stock($1, 'RESTOCK', 10, 'Belanja pagi')).stock`, [teh.id])).stock).toBe(10)
-    expect((await db.one(`select (public.adjust_stock($1, 'WASTE', 3, 'Tumpah')).stock`, [teh.id])).stock).toBe(7)
-    expect((await db.one(`select (public.adjust_stock($1, 'ADJUST', 4, 'Stock opname')).stock`, [teh.id])).stock).toBe(4)
+    expect((await db.one(`select public.adjust_stock($1, 'RESTOCK', 10, 'Belanja pagi')->>'stock' as stock`, [teh.id])).stock).toBe('10')
+    expect((await db.one(`select public.adjust_stock($1, 'WASTE', 3, 'Tumpah')->>'stock' as stock`, [teh.id])).stock).toBe('7')
+    expect((await db.one(`select public.adjust_stock($1, 'ADJUST', 4, 'Stock opname')->>'stock' as stock`, [teh.id])).stock).toBe('4')
     const mv = await db.q(`select delta, reason, stock_after from stock_movements where product_id = $1 order by created_at, stock_after desc`, [teh.id])
     expect(mv.map((m) => [m.reason, m.delta, m.stock_after])).toEqual([['RESTOCK', 10, 10], ['WASTE', -3, 7], ['ADJUST', -3, 4]])
     await rejects(db, `select public.adjust_stock($1, 'WASTE', 0, '')`, [teh.id], /lebih dari 0/)

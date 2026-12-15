@@ -3,7 +3,7 @@ import { Plus, ChevronUp, ChevronDown, Store, Star } from 'lucide-vue-next'
 import { formatNumber, formatPercent, formatRp } from '#shared/money'
 import { applyMarkup, type Channel } from '#shared/catalog'
 
-definePageMeta({ minRole: 'ADMIN' })
+definePageMeta({ minRole: 'ADMIN', hq: true })
 useHead({ title: 'Channel & Harga — SuperKasir' })
 
 const { catalog, toast, reload, swapOrder } = useCatalogAdmin()

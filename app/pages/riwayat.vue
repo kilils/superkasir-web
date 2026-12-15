@@ -10,6 +10,7 @@ useHead({ title: 'Riwayat Transaksi — SuperKasir' })
 interface Row {
   id: string; number: string; status: 'PAID' | 'VOID'; total: number; paid_at: string | null; voided_at: string | null; updated_at: string
   channel_name: string; cashier_name: string; customer_name: string; table_no: string; voucher_code: string | null; offline: boolean
+  branch_id: string
 }
 const session = useSession()
 const toast = useToast()
@@ -19,13 +20,19 @@ const day = ref(typeof route.query.tanggal === 'string' && /^\d{4}-\d{2}-\d{2}$/
 const query = ref('')
 const rows = ref<Row[]>([])
 const loading = ref(false)
+// Admin+ boleh melihat cabang lain; mulai dari cabang perangkat ini.
+const branch = ref<string | null>(session.branch?.id ?? null)
+const branchNames = computed(() => new Map(session.branches.map((b) => [b.id, b.name])))
+const showBranch = computed(() => session.multiBranch && !branch.value)
 
 async function load() {
   loading.value = true
   const [from, to] = dayRange(day.value, session.timezone)
   try {
-    const data = await sbQuery<Row[]>(useSupabase().from('orders')
-      .select('id, number, status, total, paid_at, voided_at, updated_at, channel_name, cashier_name, customer_name, table_no, voucher_code, offline')
+    let q = useSupabase().from('orders')
+      .select('id, number, status, total, paid_at, voided_at, updated_at, channel_name, cashier_name, customer_name, table_no, voucher_code, offline, branch_id')
+    if (branch.value) q = q.eq('branch_id', branch.value)
+    const data = await sbQuery<Row[]>(q
       .in('status', ['PAID', 'VOID'])
       .or(`and(paid_at.gte.${from},paid_at.lt.${to}),and(status.eq.VOID,voided_at.gte.${from},voided_at.lt.${to})`)
       .order('paid_at', { ascending: false, nullsFirst: false }).limit(1000))
@@ -33,6 +40,7 @@ async function load() {
   } catch (e) { toast.error(errorMessage(e)); rows.value = [] } finally { loading.value = false }
 }
 watch(day, (d) => { void navigateTo({ query: d === today ? {} : { tanggal: d } }, { replace: true }); void load() })
+watch(branch, load)
 await load()
 
 const filtered = computed(() => {
@@ -41,7 +49,7 @@ const filtered = computed(() => {
 })
 const paid = computed(() => rows.value.filter((o) => o.status === 'PAID'))
 const total = computed(() => paid.value.reduce((a, o) => a + o.total, 0))
-const meta = (o: Row) => [fmtTime(o.paid_at ?? o.voided_at ?? o.updated_at, session.timezone), o.channel_name, o.cashier_name,
+const meta = (o: Row) => [fmtTime(o.paid_at ?? o.voided_at ?? o.updated_at, session.timezone), showBranch.value ? branchNames.value.get(o.branch_id) : null, o.channel_name, o.cashier_name,
   o.customer_name || null, o.table_no ? `Meja ${o.table_no}` : null].filter(Boolean).join(' · ')
 </script>
 
@@ -49,6 +57,7 @@ const meta = (o: Row) => [fmtTime(o.paid_at ?? o.voided_at ?? o.updated_at, sess
   <div class="flex-1 min-h-0 overflow-y-auto">
     <div class="max-w-4xl mx-auto p-4 lg:p-8">
       <PageHeader title="Riwayat Transaksi" />
+      <BranchPicker v-if="session.can('ADMIN')" v-model="branch" class="mb-3" />
       <div class="flex items-center gap-2 mb-4">
         <button class="btn-outline h-11 w-11 px-0" aria-label="Hari sebelumnya" @click="day = addDays(day, -1)"><ChevronLeft class="h-5 w-5" /></button>
         <label class="flex-1 relative">

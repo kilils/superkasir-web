@@ -39,7 +39,7 @@ const report = computed(() => {
   const s = closed.value
   if (!s) return null
   return buildShiftReport({
-    storeName: session.store?.name ?? '', openedAt: s.shift.opened_at, openedBy: s.shift.staff_name,
+    storeName: session.store?.name ?? '', branchName: session.multiBranch ? session.branchName : '', openedAt: s.shift.opened_at, openedBy: s.shift.staff_name,
     closedAt: s.shift.closed_at, closedBy: s.shift.closed_by, orderCount: s.order_count, discounts: s.discounts,
     sales: s.sales, payments: s.payments, openingCash: s.shift.opening_cash, expectedCash: s.expected_cash,
     closingCash: s.shift.closing_cash == null ? null : Number(s.shift.closing_cash), note: s.shift.note, paperWidthMm: session.settings.paperWidthMm,

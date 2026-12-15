@@ -15,8 +15,8 @@ Aplikasi ini berdiri sendiri: data **tidak** tersinkron dengan aplikasi Android.
 | 2 | Layar dapur realtime (tablet & TV), pesanan terbuka (open bill), mode offline kasir | ✅ selesai |
 | 3 | Kelola menu, promo/voucher, stok, pengguna & perangkat, pengaturan, riwayat, laporan, dasbor Owner, struk digital | ✅ selesai |
 | 4A | Printer thermal langsung (Bluetooth/USB/Serial), tiket dapur cetak, riwayat shift, log aktivitas, panduan Netlify | ✅ selesai |
+| 4C | Multi-cabang: menu pusat, harga/stok per cabang, staf & perangkat per cabang | ✅ selesai |
 | 4B | Bahan baku & resep, pembelian, HPP rata-rata tertimbang, laba kotor, stock opname | berikutnya |
-| 4C | Multi-cabang: menu pusat, harga/stok per cabang, staf & perangkat per cabang | berikutnya |
 
 ## Cara kerja login
 
@@ -93,6 +93,27 @@ Buka **Lainnya › Printer**. Pengaturan printer disimpan **per perangkat**.
 pembatalan transaksi, buka/tutup shift (dengan selisih kas), restock/koreksi/terbuang, perubahan harga & menu, promo/voucher, katalog,
 pengguna (tambah, ubah peran, reset/ganti PIN, nonaktif), perangkat (daftar, cabut), pengaturan toko, login terkunci, dan tinjauan.
 Perubahan menampilkan nilai *lama → baru*. Log **tidak bisa diubah atau dihapus** siapa pun (dijaga database), dan hanya Owner yang bisa membacanya.
+
+## Multi-cabang
+
+Toko lama otomatis punya satu cabang **Utama**. Selama hanya ada satu cabang, tampilan sama seperti sebelumnya.
+
+- **Owner › Lainnya › Cabang**: tambah cabang (nama, alamat & telepon untuk struk), nonaktifkan cabang.
+- **Perangkat milik satu cabang.** Saat mendaftarkan perangkat baru, Owner memilih cabangnya. Pindah cabang di
+  **Pengguna › Perangkat › Cabang** (tutup shift terbuka dulu).
+- **Staf ditugaskan ke cabang** di **Pengguna** (pilih cabang, atau *Semua cabang*). Layar masuk perangkat hanya
+  menampilkan staf cabang itu (Owner selalu tampil). Cabang kerja = cabang perangkat tempat staf masuk.
+- **Satu menu pusat.** Menu, kategori, add-on, channel, promo, voucher & pengaturan toko hanya bisa diubah
+  **kantor pusat** (Owner atau Admin *Semua cabang*). Admin cabang tidak melihat menu tersebut.
+- **Lainnya › Menu Cabang** (Admin): per cabang atur **harga khusus** (kosong = ikut harga pusat), **tampil/sembunyikan**,
+  dan **habis**. Harga channel (markup ojol) dihitung dari harga cabang; harga khusus channel tetap dari pusat.
+- **Stok per cabang**: Lainnya › Stok, pilih cabang. Penjualan mengurangi stok cabang tempat transaksi.
+- **Promo & voucher** bisa dibatasi ke cabang tertentu (kosong = semua cabang).
+- **Kasir, pesanan terbuka, dapur, shift** hanya menampilkan data cabang kerja. Kasir & Dapur hanya bisa membaca
+  data cabangnya (dijaga RLS database).
+- **Laporan, Dasbor, Riwayat, Riwayat Shift**: pilih *Semua cabang* atau satu cabang; laporan menampilkan
+  rincian **Per cabang**. Admin cabang hanya melihat cabangnya.
+- Struk mencetak **Cabang X** dan alamat/telepon cabang (bila diisi). Log aktivitas mencatat cabangnya.
 
 ## Mode offline (kasir)
 

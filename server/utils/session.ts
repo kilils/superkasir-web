@@ -12,7 +12,7 @@ export async function requireStaffSession(event: H3Event, minRole: StaffRow['rol
   const { data: u, error: eu } = await db.auth.getUser(token)
   if (eu || !u.user) throw createError({ statusCode: 401, statusMessage: 'Sesi tidak valid. Silakan masuk lagi.' })
   const { data: staff, error } = await db.from('staff')
-    .select('id, store_id, name, role, pin_hash, is_default_pin, is_active, auth_user_id')
+    .select('id, store_id, name, role, pin_hash, is_default_pin, is_active, auth_user_id, all_branches')
     .eq('auth_user_id', u.user.id).eq('store_id', device.store_id).eq('is_active', true).maybeSingle<StaffRow>()
   if (error) dbError(error)
   if (!staff || LEVEL[staff.role] < LEVEL[minRole]) throw createError({ statusCode: 403, statusMessage: 'Akses ditolak' })

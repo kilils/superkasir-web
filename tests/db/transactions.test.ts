@@ -41,14 +41,14 @@ describe('pay_order', () => {
   it('dikirim ulang (sinkron offline) tidak dobel', () => withTx(async (db) => {
     const { a, teh } = await setup(db)
     await db.asAdmin()
-    await db.q(`update products set track_stock = true, stock = 10 where id = $1`, [teh.id])
+    await db.q(`with a as (update products set track_stock = true where id = $1) update product_branches set stock = 10 where product_id = $1`, [teh.id])
     await db.asUser(a.staff.CASHIER.auth)
     const p = paidPayload({ items: [{ product_id: teh.id, product_name: 'Teh', unit_price: 2000, qty: 3 }] })
     await db.q(`select public.pay_order($1)`, [p])
     const r2 = (await db.one(`select public.pay_order($1) r`, [p])).r
     expect(r2.duplicate).toBe(true)
     await db.asAdmin()
-    expect((await db.one(`select stock from products where id = $1`, [teh.id])).stock).toBe(7)
+    expect((await db.one(`select stock from product_branches where product_id = $1`, [teh.id])).stock).toBe(7)
     expect((await db.one(`select count(*)::int n from payments where order_id = $1`, [p.id])).n).toBe(1)
   }))
 
@@ -69,7 +69,7 @@ describe('pay_order', () => {
   it('stok minus tetap diterima & masuk daftar Perlu ditinjau', () => withTx(async (db) => {
     const { a, teh } = await setup(db)
     await db.asAdmin()
-    await db.q(`update products set track_stock = true, stock = 1 where id = $1`, [teh.id])
+    await db.q(`with a as (update products set track_stock = true where id = $1) update product_branches set stock = 1 where product_id = $1`, [teh.id])
     await db.asUser(a.staff.CASHIER.auth)
     const p = paidPayload({ items: [{ product_id: teh.id, product_name: 'Teh', unit_price: 2000, qty: 3 }] })
     await db.q(`select public.pay_order($1)`, [p])
@@ -94,7 +94,7 @@ describe('pay_order', () => {
     await db.asAdmin()
     expect((await db.one(`select used_count from vouchers where id = $1`, [v.id])).used_count).toBe(2)
     expect((await db.one(`select voucher_code from orders where id = $1`, [p.id])).voucher_code).toBe('HEMAT10')
-    expect((await db.q(`select kind from review_items`)).map((r) => r.kind)).toEqual(['VOUCHER_QUOTA'])
+    expect((await db.q(`select kind from review_items where store_id = $1`, [a.id])).map((r) => r.kind)).toEqual(['VOUCHER_QUOTA'])
   }))
 
   it('nomor bentrok diberi akhiran', () => withTx(async (db) => {
@@ -105,7 +105,7 @@ describe('pay_order', () => {
     const r = (await db.one(`select public.pay_order($1) r`, [paidPayload({ items: item, number: 'INV261215-K1-0001' })])).r
     expect(r.number).toMatch(/^INV261215-K1-0001-[0-9A-F]{4}$/)
     await db.asAdmin()
-    expect((await db.q(`select kind from review_items`)).map((x) => x.kind)).toEqual(['NUMBER_COLLISION'])
+    expect((await db.q(`select kind from review_items where store_id = $1`, [a.id])).map((x) => x.kind)).toEqual(['NUMBER_COLLISION'])
   }))
 
   it('harga berbeda dari katalog dicatat untuk ditinjau', () => withTx(async (db) => {
@@ -113,7 +113,7 @@ describe('pay_order', () => {
     await db.asUser(a.staff.CASHIER.auth)
     await db.q(`select public.pay_order($1)`, [paidPayload({ items: [{ product_id: teh.id, product_name: 'Teh', unit_price: 1500, qty: 1 }] })])
     await db.asAdmin()
-    expect((await db.q(`select kind from review_items`)).map((x) => x.kind)).toEqual(['PRICE_MISMATCH'])
+    expect((await db.q(`select kind from review_items where store_id = $1`, [a.id])).map((x) => x.kind)).toEqual(['PRICE_MISMATCH'])
   }))
 
   it('harga channel dengan markup tidak dianggap beda', () => withTx(async (db) => {
@@ -124,7 +124,7 @@ describe('pay_order', () => {
     const p = { ...paidPayload({ items: [{ product_id: komplit.id, product_name: 'Paket Komplit', unit_price: 26500, qty: 1 }] }), channel_id: grab.id }
     await db.q(`select public.pay_order($1)`, [p])
     await db.asAdmin()
-    expect(await db.q(`select kind from review_items`)).toEqual([])
+    expect(await db.q(`select kind from review_items where store_id = $1`, [a.id])).toEqual([])
   }))
 })
 
@@ -171,13 +171,13 @@ describe('open bill, batal, dapur', () => {
     const rd = (await db.one(`select to_jsonb(public.set_ticket_status($1, 'READY')) r`, [t.id])).r
     expect(rd.ready_at).not.toBeNull()
     await db.q(`select public.set_sold_out($1, true)`, [teh.id])
-    expect((await db.one(`select sold_out from products where id = $1`, [teh.id])).sold_out).toBe(true)
+    expect((await db.one(`select sold_out from product_branches where product_id = $1`, [teh.id])).sold_out).toBe(true)
   }))
 
   it('batal transaksi mengembalikan stok & kuota voucher; kasir tidak boleh', () => withTx(async (db) => {
     const { a, komplit } = await setup(db)
     await db.asAdmin()
-    await db.q(`update products set track_stock = true, stock = 5 where id = $1`, [komplit.id])
+    await db.q(`with a as (update products set track_stock = true where id = $1) update product_branches set stock = 5 where product_id = $1`, [komplit.id])
     const v = await db.one(`update vouchers set is_active = true where code = 'HEMAT10' and store_id = $1 returning id`, [a.id])
     await db.asUser(a.staff.CASHIER.auth)
     const p = paidPayload({ items: [{ product_id: komplit.id, product_name: 'Paket Komplit', unit_price: 22000, qty: 2 }], voucher: { id: v.id, amount: 4400 } })
@@ -188,7 +188,7 @@ describe('open bill, batal, dapur', () => {
     await db.asUser(a.staff.ADMIN.auth)
     await db.q(`select public.void_order($1, 'salah input')`, [p.id])
     await db.asAdmin()
-    expect((await db.one(`select stock from products where id = $1`, [komplit.id])).stock).toBe(5)
+    expect((await db.one(`select stock from product_branches where product_id = $1`, [komplit.id])).stock).toBe(5)
     expect((await db.one(`select used_count from vouchers where id = $1`, [v.id])).used_count).toBe(0)
     expect((await db.one(`select status, voided_by from orders where id = $1`, [p.id]))).toMatchObject({ status: 'VOID', voided_by: 'Admin' })
   }))

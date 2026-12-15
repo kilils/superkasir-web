@@ -69,7 +69,7 @@ const activeCount = computed(() => kitchen.active.filter((t) => t.status !== 'CA
 const soldOut = computed(() => catalog.data.products.filter((p) => p.sold_out).length)
 const products = computed(() => {
   const q = query.value.trim().toLowerCase()
-  return catalog.data.products.filter((p) => p.is_active && (!q || p.name.toLowerCase().includes(q)))
+  return catalog.data.products.filter((p) => p.is_active && p.is_available !== false && (!q || p.name.toLowerCase().includes(q)))
 })
 async function toggleSoldOut(id: string, value: boolean) {
   const p = catalog.data.products.find((x) => x.id === id)

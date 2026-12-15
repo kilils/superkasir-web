@@ -73,7 +73,7 @@ function printBill(o: OpenOrder) {
       table_no: o.table_no, customer_name: o.customer_name, subtotal: o.subtotal, service_charge: 0, tax: 0, total: o.total,
       change_amount: 0, void_reason: null },
     o.items, [], [],
-    { name: session.store?.name ?? '', address: session.store?.address ?? '', phone: session.store?.phone ?? '', receiptHeader: s.receiptHeader,
+    { ...session.receiptIdentity(), receiptHeader: s.receiptHeader,
       receiptFooter: s.receiptFooter, servicePercent: s.servicePercent, taxName: s.taxName, taxPercent: s.taxPercent, paperWidthMm: s.paperWidthMm },
     { timeZone: session.timezone },
   )

@@ -8,10 +8,13 @@ export default defineEventHandler(async (event) => {
 
   const db = supabaseAdmin()
   const { data: staff, error } = await db.from('staff')
-    .select('id, store_id, name, role, pin_hash, is_default_pin, is_active, auth_user_id')
+    .select('id, store_id, name, role, pin_hash, is_default_pin, is_active, auth_user_id, all_branches')
     .eq('id', staffId).eq('store_id', device.store_id).eq('is_active', true).maybeSingle<StaffRow>()
   if (error) dbError(error)
   if (!staff) throw createError({ statusCode: 404, statusMessage: 'Pengguna tidak ditemukan' })
+  if (!(await staffCanBranch(db, staff, device.branch_id))) {
+    throw createError({ statusCode: 403, statusMessage: 'Pengguna ini tidak ditugaskan di cabang perangkat ini' })
+  }
 
   const { data: lockedUntil } = await db.rpc('login_locked_until', { p_device: device.id, p_staff: staff.id })
   if (lockedUntil) {
@@ -34,5 +37,10 @@ export default defineEventHandler(async (event) => {
     await db.from('staff').update({ auth_user_id: authUserId }).eq('id', staff.id)
   }
   const session = await issueSession(authUserId)
+  // Ikat sesi ke perangkat: cabang kerja staf = cabang perangkat ini.
+  const sid = sessionIdOf(session.access_token)
+  if (!sid) throw createError({ statusCode: 500, statusMessage: 'Gagal membuat sesi' })
+  const { error: e3 } = await db.rpc('bind_session', { p_session: sid, p_staff: staff.id, p_device: device.id })
+  if (e3) dbError(e3, 'Gagal membuat sesi')
   return { session, staff: publicStaff(staff) }
 })

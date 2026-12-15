@@ -33,7 +33,7 @@ async function load(append = false) {
   try {
     const [from] = dayRange(range.value[0], tz)
     const [, to] = dayRange(range.value[1], tz)
-    let query = useSupabase().from('audit_log').select('id, at, staff_name, staff_role, device_id, action, summary, details')
+    let query = useSupabase().from('audit_log').select('id, at, staff_name, staff_role, device_id, branch_id, action, summary, details')
       .gte('at', from).lt('at', to).order('id', { ascending: false }).limit(PAGE + 1)
     if (group.value) query = query.in('action', [...AUDIT_GROUPS[group.value].actions])
     const term = q.value.trim().replace(/[%_,()\\]/g, ' ').trim()
@@ -59,7 +59,8 @@ const byDay = computed(() => {
   }
   return out
 })
-const who = (r: AuditRow) => [r.staff_name || 'Sistem', ROLE_LABEL[r.staff_role as Role], r.device_id ? devices.value[r.device_id] : ''].filter(Boolean).join(' · ')
+const branchOf = (id: string | null | undefined) => (id && session.multiBranch ? session.branches.find((b) => b.id === id)?.name ?? '' : '')
+const who = (r: AuditRow) => [r.staff_name || 'Sistem', ROLE_LABEL[r.staff_role as Role], r.device_id ? devices.value[r.device_id] : '', branchOf(r.branch_id)].filter(Boolean).join(' · ')
 const expanded = ref<number | null>(null)
 /** Rincian perubahan pengaturan: kunci → lama/baru. */
 function changes(r: AuditRow) {

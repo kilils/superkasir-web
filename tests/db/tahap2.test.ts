@@ -97,6 +97,6 @@ describe('Tahap 2: open bill & konflik offline', () => {
   it('pesanan & tiket dapur ada di publikasi realtime', () => withTx(async (db) => {
     await db.asAdmin()
     const rows = await db.q(`select tablename from pg_publication_tables where pubname = 'supabase_realtime' order by 1`)
-    expect(rows.map((r) => r.tablename)).toEqual(['kitchen_tickets', 'orders', 'products'])
+    expect(rows.map((r) => r.tablename)).toEqual(['kitchen_tickets', 'orders', 'product_branches', 'products'])
   }))
 })

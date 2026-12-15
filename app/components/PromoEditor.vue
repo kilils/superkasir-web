@@ -9,9 +9,9 @@ const catalog = useCatalog()
 const session = useSession()
 const toast = useToast()
 
-const p = reactive<PromoForm>(props.promo ? { ...props.promo, value: Number(props.promo.value), channel_ids: [...props.promo.channel_ids], target_ids: [...props.promo.target_ids] } : {
+const p = reactive<PromoForm>(props.promo ? { ...props.promo, value: Number(props.promo.value), channel_ids: [...props.promo.channel_ids], target_ids: [...props.promo.target_ids], branch_ids: [...(props.promo.branch_ids ?? [])] } : {
   name: '', description: '', type: 'PERCENT', scope: 'ORDER', value: 0, special_price: null, min_purchase: 0, max_discount: null,
-  start_date: null, end_date: null, days_mask: 127, start_minute: null, end_minute: null, channel_ids: [], target_ids: [],
+  start_date: null, end_date: null, days_mask: 127, start_minute: null, end_minute: null, channel_ids: [], target_ids: [], branch_ids: [],
   buy_product_id: null, buy_qty: 1, get_product_id: null, get_qty: 1, is_active: true,
 })
 const useTime = ref(p.start_minute != null && p.end_minute != null)
@@ -139,6 +139,7 @@ async function remove() {
             <button v-for="c in catalog.data.channels" :key="c.id" type="button" class="chip" :class="p.channel_ids.includes(c.id) && 'chip-on'" @click="toggleIn(p.channel_ids, c.id)">{{ c.name }}</button>
           </div>
         </div>
+        <BranchScope v-model="p.branch_ids!" />
         <ToggleSwitch v-model="p.is_active" label="Aktif" />
         <div class="rounded-xl bg-surface-2 p-3 text-sm"><span class="text-ink-2">Ringkasan:</span> {{ describePromo(p, catalog.data) }}</div>
       </div>

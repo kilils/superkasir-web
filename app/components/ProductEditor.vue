@@ -15,13 +15,12 @@ const p = props.product
 const form = reactive({
   name: p?.name ?? '',
   category_id: p?.category_id ?? catalog.data.categories[0]?.id ?? '',
-  price: p?.price ?? 0,
+  price: p?.base_price ?? p?.price ?? 0,
   description: p?.description ?? '',
   badge: p?.badge ?? '',
   sku: p?.sku ?? '',
   image_url: p?.image_url ?? null as string | null,
   is_active: p?.is_active ?? true,
-  sold_out: p?.sold_out ?? false,
   track_stock: p?.track_stock ?? false,
   initial_stock: 0,
   low_stock_threshold: p?.low_stock_threshold ?? 5,
@@ -127,8 +126,8 @@ async function close() {
         </div>
         <div><label class="label" for="pe-sku">Kode / SKU (opsional)</label><input id="pe-sku" v-model="form.sku" class="input" maxlength="40"></div>
         <div class="divide-y divide-line/50">
-          <ToggleSwitch v-model="form.is_active" label="Tampil di kasir" subtitle="Matikan untuk menyembunyikan tanpa menghapus" />
-          <ToggleSwitch v-model="form.sold_out" label="Sedang habis" subtitle="Sementara tidak bisa dipesan (bisa juga dari Layar Dapur)" />
+          <ToggleSwitch v-model="form.is_active" :label="session.multiBranch ? 'Tampil di semua cabang' : 'Tampil di kasir'" subtitle="Matikan untuk menyembunyikan tanpa menghapus" />
+          <p class="text-sm text-ink-2 py-3">Tandai habis dari <b>Layar Dapur</b><template v-if="session.multiBranch"> atau <NuxtLink to="/kelola/menu-cabang" class="text-maroon underline">Menu Cabang</NuxtLink> (per cabang)</template>.</p>
         </div>
       </div>
 
@@ -169,7 +168,7 @@ async function close() {
               <label class="label" for="pe-stock">Stok awal</label>
               <input id="pe-stock" v-model.number="form.initial_stock" type="number" min="0" class="input">
             </div>
-            <div v-else class="text-sm self-end pb-2">Stok sekarang: <b>{{ p.stock }}</b><br><NuxtLink to="/kelola/stok" class="text-maroon underline">Ubah di menu Stok</NuxtLink></div>
+            <div v-else class="text-sm self-end pb-2">Stok {{ session.multiBranch ? `cabang ${session.branchName}` : 'sekarang' }}: <b>{{ p.stock }}</b><br><NuxtLink to="/kelola/stok" class="text-maroon underline">Ubah di menu Stok</NuxtLink></div>
             <div>
               <label class="label" for="pe-low">Peringatan bila ≤</label>
               <input id="pe-low" v-model.number="form.low_stock_threshold" type="number" min="0" class="input">

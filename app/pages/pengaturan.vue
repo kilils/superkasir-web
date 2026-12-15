@@ -3,7 +3,7 @@ import { ImagePlus, Save } from 'lucide-vue-next'
 import { DEFAULT_SETTINGS, type StoreSettings } from '~/utils/settings'
 import { resizeImage, blobToDataUrl } from '~/utils/image'
 
-definePageMeta({ minRole: 'ADMIN' })
+definePageMeta({ minRole: 'ADMIN', hq: true })
 useHead({ title: 'Pengaturan — SuperKasir' })
 
 const session = useSession()
@@ -88,7 +88,8 @@ onBeforeRouteLeave(() => (dirty.value ? window.confirm('Perubahan pengaturan bel
               <input ref="logoInput" type="file" accept="image/*" class="hidden" @change="pick($event, 'logoUrl')">
             </div>
             <div><label class="label" for="st-name">Nama toko</label><input id="st-name" v-model="form.name" class="input" maxlength="80"></div>
-            <div><label class="label" for="st-addr">Alamat</label><input id="st-addr" v-model="form.address" class="input" maxlength="200"></div>
+            <div><label class="label" for="st-addr">Alamat</label><input id="st-addr" v-model="form.address" class="input" maxlength="200">
+              <p v-if="session.multiBranch" class="text-xs text-ink-2 mt-1">Struk tiap cabang memakai alamat & telepon cabang (menu Cabang) bila diisi.</p></div>
             <div><label class="label" for="st-phone">Telepon / WA</label><input id="st-phone" v-model="form.phone" class="input" maxlength="60"></div>
             <div><label class="label" for="st-head">Teks atas struk (opsional)</label><textarea id="st-head" v-model="s.receiptHeader" class="input h-16 py-2" maxlength="200" /></div>
             <div><label class="label" for="st-foot">Teks bawah struk</label><textarea id="st-foot" v-model="s.receiptFooter" class="input h-20 py-2" maxlength="300" /></div>

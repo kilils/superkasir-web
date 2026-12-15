@@ -31,7 +31,7 @@ const products = computed(() => {
   const q = query.value.trim().toLowerCase()
   const activeCats = new Set(catalog.activeCategories.map((c) => c.id))
   return catalog.data.products
-    .filter((p) => p.is_active && (!p.category_id || activeCats.has(p.category_id)))
+    .filter((p) => p.is_active && p.is_available !== false && (!p.category_id || activeCats.has(p.category_id)))
     .filter((p) => (q ? p.name.toLowerCase().includes(q) || p.sku.toLowerCase() === q : !categoryId.value || p.category_id === categoryId.value))
     .sort((a, b) => (catalog.categoryById.get(a.category_id ?? '')?.sort_order ?? 99) - (catalog.categoryById.get(b.category_id ?? '')?.sort_order ?? 99) || a.sort_order - b.sort_order)
 })

@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import type { CatalogData, Category, Channel, GroupWithOptions, ModifierOption, Product } from '#shared/catalog'
+import { withBranch, type CatalogData, type Category, type Channel, type GroupWithOptions, type ModifierOption, type Product, type ProductBranch } from '#shared/catalog'
 import type { PromoRule, VoucherRule } from '#shared/pricing'
 import { kvGet, kvSet } from '~/utils/idb'
 
@@ -8,12 +8,16 @@ interface PromoRow {
   min_purchase: number; max_discount: number | null; start_date: string | null; end_date: string | null; days_mask: number
   start_minute: number | null; end_minute: number | null; channel_ids: string[]; target_ids: string[]
   buy_product_id: string | null; buy_qty: number; get_product_id: string | null; get_qty: number; is_active: boolean
+  branch_ids: string[]
 }
 interface VoucherRow {
   id: string; code: string; name: string; type: VoucherRule['type']; value: number; min_purchase: number; max_discount: number | null
   start_date: string | null; end_date: string | null; days_mask: number; quota: number | null; used_count: number
-  stackable: boolean; is_active: boolean
+  stackable: boolean; is_active: boolean; branch_ids: string[]
 }
+
+/** Promo/voucher berlaku di cabang ini? (kosong = semua cabang) */
+export const inBranch = (ids: string[] | null | undefined, branchId: string | null | undefined) => !ids?.length || (!!branchId && ids.includes(branchId))
 
 const num = (v: unknown) => (v == null ? v : Number(v)) as number
 
@@ -34,7 +38,8 @@ export const useCatalog = defineStore('catalog', {
     categoryById: (s) => new Map(s.data.categories.map((c) => [c.id, c])),
     promoRules(s): PromoRule[] {
       const names = new Map(s.data.products.map((p) => [p.id, p.name]))
-      return s.promos.filter((p) => p.is_active).map((p) => ({
+      const branchId = useSession().branch?.id
+      return s.promos.filter((p) => p.is_active && inBranch(p.branch_ids, branchId)).map((p) => ({
         id: p.id, name: p.name, type: p.type, scope: p.scope, value: num(p.value), specialPrice: num(p.special_price),
         minPurchase: num(p.min_purchase), maxDiscount: num(p.max_discount),
         schedule: { startDate: p.start_date, endDate: p.end_date, daysMask: p.days_mask, startMinute: p.start_minute, endMinute: p.end_minute },
@@ -50,9 +55,11 @@ export const useCatalog = defineStore('catalog', {
       this.loading = true
       try {
         const q = sbQuery
-        const [categories, products, channels, prices, groups, options, links, promos, vouchers] = await Promise.all([
+        const branchId = useSession().branch?.id ?? ''
+        const [categories, products, branchRows, channels, prices, groups, options, links, promos, vouchers] = await Promise.all([
           q<Category[]>(sb.from('categories').select('id, name, sort_order, color, is_active').order('sort_order')),
-          q<Product[]>(sb.from('products').select('id, category_id, name, description, price, sku, badge, image_url, is_active, track_stock, stock, low_stock_threshold, sort_order, sold_out').order('sort_order')),
+          q<Omit<Product, 'stock' | 'sold_out'>[]>(sb.from('products').select('id, category_id, name, description, price, sku, badge, image_url, is_active, track_stock, low_stock_threshold, sort_order').order('sort_order')),
+          q<ProductBranch[]>(sb.from('product_branches').select('product_id, branch_id, price, is_available, stock, sold_out').eq('branch_id', branchId)),
           q<Channel[]>(sb.from('channels').select('id, name, markup_percent, round_to, is_active, sort_order').order('sort_order')),
           q<{ product_id: string; channel_id: string; price: number }[]>(sb.from('product_channel_prices').select('product_id, channel_id, price')),
           q<Omit<GroupWithOptions, 'options'>[]>(sb.from('modifier_groups').select('id, name, min_select, max_select, sort_order, is_active').order('sort_order')),
@@ -65,7 +72,10 @@ export const useCatalog = defineStore('catalog', {
         for (const l of links) (productGroups[l.product_id] ??= []).push(l.group_id)
         this.data = {
           categories,
-          products: products.map((p) => ({ ...p, price: num(p.price) })),
+          products: (() => {
+            const byProduct = new Map(branchRows.map((b) => [b.product_id, b]))
+            return products.map((p) => withBranch({ ...p, price: num(p.price) }, byProduct.get(p.id)))
+          })(),
           channels: channels.map((c) => ({ ...c, markup_percent: num(c.markup_percent), round_to: num(c.round_to) })),
           channelPrices: Object.fromEntries(prices.map((p) => [`${p.product_id}:${p.channel_id}`, num(p.price)])),
           groups: groups.map((g) => ({ ...g, options: options.filter((o) => o.group_id === g.id).map((o) => ({ ...o, price: num(o.price) })) })),
@@ -96,6 +106,7 @@ export const useCatalog = defineStore('catalog', {
         data = this.vouchers.find((v) => v.code === want) ?? null
       }
       if (!data) return null
+      if (!inBranch(data.branch_ids, useSession().branch?.id)) throw new Error(`Voucher ${data.code} tidak berlaku di cabang ini`)
       return {
         id: data.id, code: data.code, name: data.name, type: data.type, value: num(data.value), minPurchase: num(data.min_purchase),
         maxDiscount: num(data.max_discount), quota: data.quota, usedCount: data.used_count, stackable: data.stackable, isActive: data.is_active,
@@ -106,15 +117,26 @@ export const useCatalog = defineStore('catalog', {
 })
 
 let productChannel: import('@supabase/supabase-js').RealtimeChannel | null = null
-/** Menu habis/stok dari dapur langsung terlihat di kasir. */
+/** Menu habis/stok/harga cabang dari dapur & kantor pusat langsung terlihat di kasir. */
 export function watchCatalogProducts() {
   if (productChannel) return
   const store = useCatalog()
-  productChannel = useSupabase().channel('products')
+  const branchId = useSession().branch?.id
+  let ch = useSupabase().channel('products')
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'products' }, (payload) => {
       const row = payload.new as Record<string, unknown>
       const p = store.data.products.find((x) => x.id === row.id)
-      if (p) Object.assign(p, { sold_out: row.sold_out, stock: row.stock, is_active: row.is_active, price: Number(row.price), name: row.name })
+      if (p) {
+        const base = Number(row.price)
+        Object.assign(p, { is_active: row.is_active, base_price: base, price: p.branch_price ?? base, name: row.name })
+      }
     })
-    .subscribe()
+  if (branchId) {
+    ch = ch.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'product_branches', filter: `branch_id=eq.${branchId}` }, (payload) => {
+      const row = payload.new as ProductBranch
+      const p = store.data.products.find((x) => x.id === row.product_id)
+      if (p) Object.assign(p, withBranch(p, row))
+    })
+  }
+  productChannel = ch.subscribe()
 }

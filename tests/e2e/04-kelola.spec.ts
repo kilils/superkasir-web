@@ -29,7 +29,7 @@ test.describe.serial('Tahap 3: kelola, laporan, struk digital', () => {
     await dlg.getByRole('button', { name: 'Simpan Menu' }).click()
     await toast(page, 'Menu disimpan')
     await expect(page.getByRole('button', { name: 'Edit Es Kopi Susu' })).toBeVisible()
-    const [prod] = await db(`select id, image_url, stock from products where name = 'Es Kopi Susu'`)
+    const [prod] = await db(`select p.id, p.image_url, pb.stock from products p join product_branches pb on pb.product_id = p.id where p.name = 'Es Kopi Susu'`)
     expect(prod.stock).toBe(5)
     expect(prod.image_url).toMatch(/\/storage\/v1\/object\/public\/media\/.+\.webp$/)
     const img = await page.request.get(prod.image_url)
@@ -117,7 +117,7 @@ test.describe.serial('Tahap 3: kelola, laporan, struk digital', () => {
     await expect(page.getByTestId('receipt-qr')).toBeVisible()
     const orderId = page.url().split('/struk/')[1]!.split('?')[0]!
     const [order] = await db(`select number, receipt_token from orders where id = $1`, [orderId])
-    expect((await db(`select stock from products where id = $1`, [prod.id]))[0].stock).toBe(14)
+    expect((await db(`select stock from product_branches where product_id = $1`, [prod.id]))[0].stock).toBe(14)
 
     // Pelanggan membuka struk digital tanpa perangkat terdaftar
     const guest = await browser.newContext({ ...devices['Pixel 7'] })
@@ -140,7 +140,7 @@ test.describe.serial('Tahap 3: kelola, laporan, struk digital', () => {
     await page.getByLabel('Alasan pembatalan').fill('Salah menu')
     await page.getByRole('dialog').getByRole('button', { name: 'Batalkan Transaksi' }).click()
     await expect(page.getByText('Dibatalkan oleh Owner: Salah menu')).toBeVisible()
-    expect((await db(`select stock from products where id = $1`, [prod.id]))[0].stock).toBe(15)
+    expect((await db(`select stock from product_branches where product_id = $1`, [prod.id]))[0].stock).toBe(15)
 
     // ---- Laporan & dasbor + perlu ditinjau
     await page.goto('/laporan')

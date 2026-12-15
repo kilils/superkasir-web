@@ -9,6 +9,7 @@ export interface SalesReport {
   hourly: { hour: number; total: number; count: number }[]
   payments: { method: string; total: number; count: number }[]
   channels: Named[]; categories: Named[]; cashiers: Named[]
+  branches?: (Named & { id: string })[]
   products: { name: string; qty: number; total: number }[]
 }
 
@@ -23,10 +24,10 @@ export const REVIEW_LABEL: Record<string, string> = {
 export const avgTicket = (r: Pick<SalesReport, 'net_sales' | 'order_count'>) => (r.order_count ? Math.round(r.net_sales / r.order_count) : 0)
 
 /** CSV laporan (pemisah titik koma agar rapi di Excel berbahasa Indonesia). */
-export function reportCsv(r: SalesReport, storeName: string): string {
+export function reportCsv(r: SalesReport, storeName: string, branchLabel = ''): string {
   const q = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
   const rows: unknown[][] = [
-    [`Laporan Penjualan ${storeName}`], [`Periode`, r.from === r.to ? r.from : `${r.from} s.d. ${r.to}`], [],
+    [`Laporan Penjualan ${storeName}`], ...(branchLabel ? [['Cabang', branchLabel]] : []), [`Periode`, r.from === r.to ? r.from : `${r.from} s.d. ${r.to}`], [],
     ['Ringkasan'], ['Penjualan kotor', r.gross_sales], ['Diskon promo & voucher', -r.discounts], ['Service charge', r.service_charge],
     ['Pajak', r.tax], ['Penjualan bersih', r.net_sales], ['Transaksi', r.order_count], ['Item terjual', r.item_count],
     ['Rata-rata per transaksi', avgTicket(r)], ['Transaksi dibatalkan', r.void_count], [],
@@ -35,6 +36,7 @@ export function reportCsv(r: SalesReport, storeName: string): string {
     ['Metode pembayaran', 'Total', 'Transaksi'], ...r.payments.map((p) => [METHOD_LABEL[p.method] ?? p.method, p.total, p.count]), [],
     ['Channel', 'Total', 'Transaksi'], ...r.channels.map((c) => [c.name, c.total, c.count]), [],
     ['Kategori', 'Total', 'Porsi'], ...r.categories.map((c) => [c.name, c.total, c.count]), [],
+    ...((r.branches?.length ?? 0) > 1 ? [['Cabang', 'Total', 'Transaksi'], ...r.branches!.map((b) => [b.name, b.total, b.count]), []] : []),
     ['Kasir', 'Total', 'Transaksi'], ...r.cashiers.map((c) => [c.name, c.total, c.count]), [],
     ['Menu', 'Terjual', 'Total'], ...r.products.map((p) => [p.name, p.qty, p.total]),
   ]

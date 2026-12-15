@@ -5,7 +5,17 @@ import { fmtDateTime } from '~/utils/dates'
 definePageMeta({ minRole: 'OWNER' })
 useHead({ title: 'Perangkat — SuperKasir' })
 
-interface Dev { id: string; name: string; code: string; kind: 'POS' | 'KITCHEN' | 'TV'; created_at: string; last_seen_at: string | null; revoked_at: string | null; current: boolean }
+interface Dev {
+  id: string
+  name: string
+  code: string
+  kind: 'POS' | 'KITCHEN' | 'TV'
+  branch_id: string
+  created_at: string
+  last_seen_at: string | null
+  revoked_at: string | null
+  current: boolean
+}
 const session = useSession()
 const toast = useToast()
 const devices = ref<Dev[]>([])
@@ -34,6 +44,26 @@ async function rename() {
     await load()
   } catch (e) { toast.error(errorMessage(e)) } finally { busy.value = false }
 }
+const showBranches = computed(() => session.branches.length > 1)
+const branchName = (id: string) => session.branches.find((b) => b.id === id)?.name ?? '—'
+const moving = ref<Dev | null>(null)
+const moveTo = ref<string | null>(null)
+async function move() {
+  const d = moving.value!
+  if (!moveTo.value || moveTo.value === d.branch_id) { moving.value = null; return }
+  busy.value = true
+  try {
+    await staffFetch(`/api/devices/${d.id}`, { method: 'PATCH', body: { branchId: moveTo.value } })
+    toast.success(`${d.name} dipindah ke ${branchName(moveTo.value)}`)
+    moving.value = null
+    if (d.current) {
+      // Cabang kerja perangkat ini berubah: muat ulang profil & katalog cabang baru.
+      try { await session.loadProfile() } catch (e) { toast.error(errorMessage(e)); await navigateTo('/login'); return }
+      await useCatalog().load().catch(() => {})
+    }
+    await load()
+  } catch (e) { toast.error(errorMessage(e)) } finally { busy.value = false }
+}
 async function revoke() {
   busy.value = true
   try {
@@ -57,8 +87,9 @@ async function revoke() {
           <div class="flex-1 min-w-0">
             <div class="font-semibold truncate">{{ d.name }} <span class="font-mono text-sm text-ink-2">{{ d.code }}</span>
               <span v-if="d.current" class="ml-1 text-[11px] rounded-full bg-success/10 text-success px-2">Perangkat ini</span></div>
-            <div class="text-sm text-ink-2">{{ KIND[d.kind].label }} · {{ d.last_seen_at ? `terakhir aktif ${fmtDateTime(d.last_seen_at, session.timezone)}` : 'belum pernah aktif' }}</div>
+            <div class="text-sm text-ink-2">{{ KIND[d.kind].label }}<template v-if="showBranches"> · {{ branchName(d.branch_id) }}</template> · {{ d.last_seen_at ? `terakhir aktif ${fmtDateTime(d.last_seen_at, session.timezone)}` : 'belum pernah aktif' }}</div>
           </div>
+          <button v-if="showBranches" class="btn-ghost h-9" :aria-label="`Pindah cabang ${d.name}`" @click="moving = d; moveTo = d.branch_id">Cabang</button>
           <button class="btn-ghost h-9" @click="renaming = d; newName = d.name">Ganti nama</button>
           <button class="btn-ghost h-9 text-danger" :aria-label="`Cabut ${d.name}`" @click="revoking = d">Cabut</button>
         </li>
@@ -78,6 +109,18 @@ async function revoke() {
       <template #footer>
         <button class="btn-outline" @click="renaming = null">Batal</button>
         <button class="btn-primary" :disabled="busy || !newName.trim()" @click="rename">Simpan</button>
+      </template>
+    </UiModal>
+    <UiModal v-if="moving" :title="`Cabang ${moving.name}`" @close="moving = null">
+      <div class="flex flex-wrap gap-2 mb-3" role="radiogroup" aria-label="Pindah ke cabang">
+        <button v-for="b in session.branches.filter((x) => x.is_active !== false)" :key="b.id" type="button" role="radio" class="chip"
+          :class="moveTo === b.id && 'chip-on'" :aria-checked="moveTo === b.id" @click="moveTo = b.id">{{ b.name }}</button>
+      </div>
+      <p class="text-sm text-ink-2">Transaksi berikutnya dari perangkat ini tercatat di cabang baru. Staf yang tidak ditugaskan di cabang baru harus keluar.
+        Tutup shift yang masih terbuka di perangkat ini terlebih dahulu.</p>
+      <template #footer>
+        <button class="btn-outline" @click="moving = null">Batal</button>
+        <button class="btn-primary" :disabled="busy" @click="move">Pindahkan</button>
       </template>
     </UiModal>
     <ConfirmDialog v-if="revoking" :title="`Cabut ${revoking.name}?`" danger confirm-text="Cabut" :busy="busy"

@@ -10,6 +10,9 @@ const needsSetup = ref(false)
 const busy = ref(false)
 const error = ref('')
 const f = reactive({ email: '', password: '', name: 'Kasir 2', kind: 'POS' as DeviceInfo['kind'] })
+/** Toko dengan beberapa cabang: Owner memilih cabang perangkat setelah masuk. */
+const branchChoices = ref<{ id: string; name: string }[]>([])
+const branchId = ref<string | null>(null)
 const KINDS = [
   { v: 'POS', label: 'Kasir', hint: 'Transaksi & pembayaran' },
   { v: 'KITCHEN', label: 'Tablet Dapur', hint: 'Proses pesanan' },
@@ -29,24 +32,46 @@ async function register() {
     const sync = useSync()
     await sync.reload()
     if (sync.count) throw new Error(`Masih ada ${sync.count} transaksi yang belum terkirim di perangkat ini. Sinkronkan dulu.`)
-    const { data, error: e } = await sb.auth.signInWithPassword({ email: f.email.trim(), password: f.password })
-    if (e || !data.session) throw new Error('Email atau kata sandi Owner salah')
+    let token = (await sb.auth.getSession()).data.session?.access_token
+    if (!branchChoices.value.length || !token) {
+      const { data, error: e } = await sb.auth.signInWithPassword({ email: f.email.trim(), password: f.password })
+      if (e || !data.session) throw new Error('Email atau kata sandi Owner salah')
+      token = data.session.access_token
+      const branches = await sbQuery<{ id: string; name: string }[]>(sb.from('branches').select('id, name').eq('is_active', true).order('sort_order').order('created_at'))
+      if (branches.length > 1) {
+        // Tetap masuk sebentar sampai Owner memilih cabang.
+        branchChoices.value = branches
+        branchId.value = null
+        return
+      }
+    }
+    if (branchChoices.value.length && !branchId.value) throw new Error('Pilih cabang perangkat ini')
     const res = await $fetch<{ deviceToken: string; device: DeviceInfo }>('/api/devices/register', {
-      method: 'POST', body: { name: f.name, kind: f.kind }, headers: { authorization: `Bearer ${data.session.access_token}` },
+      method: 'POST', body: { name: f.name, kind: f.kind, branchId: branchId.value ?? undefined }, headers: { authorization: `Bearer ${token}` },
     })
+    branchChoices.value = []
     save(res.deviceToken, res.device)
-    await sb.auth.signOut() // keluar dari sesi email; staf masuk dengan PIN
+    await sb.auth.signOut({ scope: 'local' }) // keluar dari sesi email; staf masuk dengan PIN
     session.staff = null
     session.store = null
     toast.success(`Perangkat "${res.device.name}" (${res.device.code}) terdaftar`)
     await navigateTo('/login')
   } catch (e) {
-    await sb.auth.signOut().catch(() => {})
+    if (!(branchChoices.value.length && !branchId.value)) {
+      await sb.auth.signOut({ scope: 'local' }).catch(() => {})
+      branchChoices.value = []
+    }
     error.value = errorMessage(e)
   } finally {
     busy.value = false
-    f.password = ''
+    if (!branchChoices.value.length) f.password = ''
   }
+}
+async function cancelBranch() {
+  branchChoices.value = []
+  branchId.value = null
+  f.password = ''
+  await useSupabase().auth.signOut({ scope: 'local' }).catch(() => {})
 }
 
 async function unregister() {
@@ -97,8 +122,17 @@ async function unregister() {
           </button>
         </div>
       </div>
+      <div v-if="branchChoices.length" class="rounded-xl border-2 border-maroon/40 bg-maroon-50 p-3">
+        <span class="label">Cabang perangkat ini</span>
+        <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Cabang perangkat">
+          <button v-for="b in branchChoices" :key="b.id" type="button" role="radio" class="chip" :class="branchId === b.id && 'chip-on'"
+            :aria-checked="branchId === b.id" @click="branchId = b.id">{{ b.name }}</button>
+        </div>
+        <p class="text-xs text-ink-2 mt-2">Hanya staf yang ditugaskan di cabang ini yang muncul di layar masuk perangkat ini.</p>
+      </div>
       <p v-if="error" class="text-danger text-sm" role="alert">{{ error }}</p>
-      <button class="btn-primary w-full h-12" :disabled="busy">{{ busy ? 'Mendaftarkan…' : 'Daftarkan Perangkat' }}</button>
+      <button class="btn-primary w-full h-12" :disabled="busy || (branchChoices.length > 0 && !branchId)">{{ busy ? 'Mendaftarkan…' : 'Daftarkan Perangkat' }}</button>
+      <button v-if="branchChoices.length" type="button" class="btn-ghost w-full" @click="cancelBranch">Batal</button>
     </form>
   </div>
 </template>

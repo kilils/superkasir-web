@@ -41,10 +41,11 @@ export class Db {
     await this.c.query('set local role anon')
   }
 
-  async asUser(authUserId: string) {
+  /** Masuk sebagai staf; sessionId = sesi PIN yang terikat perangkat (lihat bindSession). */
+  async asUser(authUserId: string, sessionId?: string) {
     await this.asAdmin()
     await this.c.query(`select set_config('request.jwt.claims', $1, true)`, [
-      JSON.stringify({ sub: authUserId, role: 'authenticated' }),
+      JSON.stringify({ sub: authUserId, role: 'authenticated', ...(sessionId ? { session_id: sessionId } : {}) }),
     ])
     await this.c.query('set local role authenticated')
   }
@@ -61,8 +62,8 @@ export class Db {
         auth, `${auth}@test.invalid`,
       ])
       const s = await this.one(
-        `insert into staff(store_id, name, role, pin_hash, auth_user_id) values ($1, $2, $3, 'x', $4) returning id`,
-        [id, role[0] + role.slice(1).toLowerCase(), role, auth],
+        `insert into staff(store_id, name, role, pin_hash, auth_user_id, all_branches) values ($1, $2, $3, 'x', $4, $5) returning id`,
+        [id, role[0] + role.slice(1).toLowerCase(), role, auth, role === 'ADMIN'],
       )
       staff[role] = { id: s.id, auth }
     }
@@ -71,6 +72,41 @@ export class Db {
       [id, randomUUID()],
     )
     return { id: id as string, staff, deviceId: device.id as string }
+  }
+
+  /** Sesi PIN staf di perangkat tertentu (seperti /api/auth/pin). */
+  async bindSession(staffId: string, deviceId: string) {
+    await this.asAdmin()
+    const sid = randomUUID()
+    await this.q(`select public.bind_session($1, $2, $3)`, [sid, staffId, deviceId])
+    return sid
+  }
+
+  /** Cabang baru + perangkat kasir di cabang itu. */
+  async makeBranch(storeId: string, name: string, code: string) {
+    await this.asAdmin()
+    const b = await this.one(`insert into branches(store_id, name, sort_order) values ($1, $2, 1) returning id`, [storeId, name])
+    const d = await this.one(
+      `insert into devices(store_id, branch_id, name, code, token_hash) values ($1, $2, $3, $4, $5) returning id`,
+      [storeId, b.id, `Kasir ${name}`, code, randomUUID()],
+    )
+    return { id: b.id as string, deviceId: d.id as string }
+  }
+
+  async staffAt(storeId: string, name: string, role: Role, branchIds: string[], allBranches = false) {
+    await this.asAdmin()
+    const auth = randomUUID()
+    await this.q(`insert into auth.users(id, email, aud, role) values ($1, $2, 'authenticated', 'authenticated')`, [auth, `${auth}@test.invalid`])
+    const s = await this.one(`insert into staff(store_id, name, role, pin_hash, auth_user_id, all_branches) values ($1, $2, $3, 'x', $4, $5) returning id`,
+      [storeId, name, role, auth, allBranches])
+    await this.q(`delete from staff_branches where staff_id = $1`, [s.id])
+    for (const b of branchIds) await this.q(`insert into staff_branches(staff_id, branch_id, store_id) values ($1, $2, $3)`, [s.id, b, storeId])
+    return { id: s.id as string, auth }
+  }
+
+  async mainBranch(storeId: string): Promise<string> {
+    await this.asAdmin()
+    return (await this.one(`select app.main_branch($1) id`, [storeId])).id
   }
 
   async product(storeId: string, name: string) {

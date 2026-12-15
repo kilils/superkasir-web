@@ -11,21 +11,23 @@ useHead({ title: 'Riwayat Shift — SuperKasir' })
 interface ShiftRow {
   id: string; opened_at: string; closed_at: string | null; staff_name: string; closed_by: string | null; opening_cash: number; note: string
   device_name: string | null; device_code: string | null; order_count: number; sales: number; void_count: number; cash_sales: number
-  expected_cash: number; closing_cash: number | null; diff: number | null
+  expected_cash: number; closing_cash: number | null; diff: number | null; branch_id: string; branch_name: string
 }
 
 const session = useSession()
 const toast = useToast()
 const tz = session.timezone
 const range = ref<[string, string]>(['', ''])
+const branch = ref<string | null>(null)
 const rows = ref<ShiftRow[]>([])
 const loading = ref(false)
 async function load() {
   if (!range.value[0]) return
   loading.value = true
-  try { rows.value = await rpc<ShiftRow[]>('shift_history', { p_from: range.value[0], p_to: range.value[1] }) } catch (e) { toast.error(errorMessage(e)) } finally { loading.value = false }
+  try { rows.value = await rpc<ShiftRow[]>('shift_history', { p_from: range.value[0], p_to: range.value[1], p_branch: branch.value }) } catch (e) { toast.error(errorMessage(e)) } finally { loading.value = false }
 }
-watch(range, load, { immediate: true })
+watch([range, branch], load, { immediate: true })
+const showBranch = computed(() => session.multiBranch && !branch.value)
 
 const day = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso))
 const closed = computed(() => rows.value.filter((r) => r.closed_at))
@@ -48,7 +50,7 @@ const report = computed(() => {
   const s = detail.value?.summary
   if (!s) return null
   return buildShiftReport({
-    storeName: session.store?.name ?? '', openedAt: s.shift.opened_at, openedBy: s.shift.staff_name, closedAt: s.shift.closed_at,
+    storeName: session.store?.name ?? '', branchName: session.multiBranch ? (detail.value?.row.branch_name ?? '') : '', openedAt: s.shift.opened_at, openedBy: s.shift.staff_name, closedAt: s.shift.closed_at,
     closedBy: s.shift.closed_by, orderCount: s.order_count, discounts: s.discounts, sales: s.sales, payments: s.payments,
     openingCash: Number(s.shift.opening_cash), expectedCash: Number(s.expected_cash),
     closingCash: s.shift.closing_cash == null ? null : Number(s.shift.closing_cash), note: s.shift.note, paperWidthMm: session.settings.paperWidthMm,
@@ -62,6 +64,7 @@ function printReport() { if (report.value) void out({ doc: report.value, label: 
   <div class="flex-1 min-h-0 overflow-y-auto">
     <div class="max-w-6xl mx-auto p-4 lg:p-8">
       <PageHeader title="Riwayat Shift" subtitle="Rekap kas per shift dan selisihnya" />
+      <BranchPicker v-model="branch" class="mb-3" />
       <DateRangeBar v-model="range" initial="week" class="mb-4" />
 
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4" :class="loading && 'opacity-60'">
@@ -92,7 +95,8 @@ function printReport() { if (report.value) void out({ doc: report.value, label: 
                 <div class="font-medium">{{ fmtDay(day(r.opened_at)) }}</div>
                 <div class="text-ink-2">{{ fmtTime(r.opened_at, tz) }}–{{ r.closed_at ? fmtTime(r.closed_at, tz) : 'berjalan' }}</div>
               </td>
-              <td class="p-3">{{ r.device_name ?? '-' }} <span class="text-ink-2">{{ r.device_code }}</span></td>
+              <td class="p-3">{{ r.device_name ?? '-' }} <span class="text-ink-2">{{ r.device_code }}</span>
+                <div v-if="showBranch" class="text-xs text-ink-2">{{ r.branch_name }}</div></td>
               <td class="p-3">{{ r.staff_name }}<div v-if="r.closed_by && r.closed_by !== r.staff_name" class="text-xs text-ink-2">ditutup {{ r.closed_by }}</div></td>
               <td class="p-3 text-right tabular-nums">{{ r.order_count }}<span v-if="r.void_count" class="text-xs text-danger"> ({{ r.void_count }} batal)</span></td>
               <td class="p-3 text-right tabular-nums">{{ formatRp(r.sales) }}</td>
@@ -113,7 +117,7 @@ function printReport() { if (report.value) void out({ doc: report.value, label: 
           <div class="flex items-start gap-2">
             <div class="flex-1 min-w-0">
               <div class="font-semibold">{{ fmtDay(day(r.opened_at)) }} · {{ fmtTime(r.opened_at, tz) }}–{{ r.closed_at ? fmtTime(r.closed_at, tz) : 'berjalan' }}</div>
-              <div class="text-sm text-ink-2">{{ r.device_code }} · {{ r.staff_name }} · {{ r.order_count }} transaksi</div>
+              <div class="text-sm text-ink-2"><template v-if="showBranch">{{ r.branch_name }} · </template>{{ r.device_code }} · {{ r.staff_name }} · {{ r.order_count }} transaksi</div>
             </div>
             <div class="text-right">
               <div class="font-bold">{{ formatRp(r.sales) }}</div>
@@ -127,6 +131,7 @@ function printReport() { if (report.value) void out({ doc: report.value, label: 
     <UiModal v-if="detail" :title="`Shift ${detail.row.device_code ?? ''} · ${detail.row.staff_name}`" wide @close="detail = null">
       <div class="grid sm:grid-cols-[1fr_auto] gap-5 items-start">
         <dl class="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+          <template v-if="session.multiBranch"><dt class="text-ink-2">Cabang</dt><dd>{{ detail.row.branch_name }}</dd></template>
           <dt class="text-ink-2">Dibuka</dt><dd>{{ fmtTime(detail.row.opened_at, tz) }} · {{ detail.row.staff_name }}</dd>
           <dt class="text-ink-2">Ditutup</dt><dd>{{ detail.row.closed_at ? `${fmtTime(detail.row.closed_at, tz)} · ${detail.row.closed_by}` : 'Masih berjalan' }}</dd>
           <dt class="text-ink-2">Modal awal</dt><dd>{{ formatRp(detail.row.opening_cash) }}</dd>

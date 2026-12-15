@@ -30,13 +30,15 @@ const range = computed<[string, string]>(() => {
     default: return [today, today]
   }
 })
+const branch = ref<string | null>(null)
+const branchLabel = computed(() => (session.multiBranch ? session.branches.find((b) => b.id === branch.value)?.name ?? 'Semua cabang' : ''))
 const report = ref<SalesReport | null>(null)
 const loading = ref(false)
 async function load() {
   loading.value = true
-  try { report.value = await rpc<SalesReport>('sales_report', { p_from: range.value[0], p_to: range.value[1] }) } catch (e) { toast.error(errorMessage(e)) } finally { loading.value = false }
+  try { report.value = await rpc<SalesReport>('sales_report', { p_from: range.value[0], p_to: range.value[1], p_branch: branch.value }) } catch (e) { toast.error(errorMessage(e)) } finally { loading.value = false }
 }
-watch(range, load)
+watch([range, branch], load)
 await load()
 
 const multiDay = computed(() => (report.value?.daily.length ?? 0) > 1)
@@ -50,11 +52,11 @@ const chart = computed(() => {
 })
 const chartTitle = computed(() => (multiDay.value && chartMode.value === 'day' ? 'Penjualan per hari' : 'Penjualan per jam'))
 const every = computed(() => (chart.value.length > 16 ? Math.ceil(chart.value.length / 8) : chart.value.length > 12 ? 2 : 1))
-const subtitle = computed(() => (range.value[0] === range.value[1] ? fmtDay(range.value[0], true) : `${fmtDay(range.value[0])} – ${fmtDay(range.value[1])}`))
+const subtitle = computed(() => (branchLabel.value ? `${branchLabel.value} · ` : '') + (range.value[0] === range.value[1] ? fmtDay(range.value[0], true) : `${fmtDay(range.value[0])} – ${fmtDay(range.value[1])}`))
 
 function exportCsv() {
   if (!report.value) return
-  const blob = new Blob([reportCsv(report.value, session.store?.name ?? '')], { type: 'text/csv;charset=utf-8' })
+  const blob = new Blob([reportCsv(report.value, session.store?.name ?? '', branchLabel.value)], { type: 'text/csv;charset=utf-8' })
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
   a.download = `laporan-${range.value[0]}_${range.value[1]}.csv`
@@ -69,6 +71,7 @@ function exportCsv() {
       <PageHeader title="Laporan Penjualan" :subtitle="subtitle">
         <button class="btn-outline" :disabled="!report" @click="exportCsv"><Download class="h-4 w-4" /> Ekspor CSV</button>
       </PageHeader>
+      <BranchPicker v-model="branch" class="mb-3" />
       <div class="flex flex-wrap items-center gap-2 mb-5" role="group" aria-label="Rentang tanggal">
         <button v-for="p in PRESETS" :key="p.key" class="chip" :class="preset === p.key && 'chip-on'" :aria-pressed="preset === p.key" @click="preset = p.key">{{ p.label }}</button>
         <template v-if="preset === 'custom'">
@@ -107,6 +110,10 @@ function exportCsv() {
               </tbody>
             </table>
           </div>
+        </SectionCard>
+
+        <SectionCard v-if="!branch && (report.branches?.length ?? 0) > 1" title="Per cabang">
+          <HBarList :items="report.branches!.map((b) => ({ name: b.name, value: b.total, sub: `${b.count}×` }))" :format="formatRp" />
         </SectionCard>
 
         <div class="grid lg:grid-cols-2 gap-4">

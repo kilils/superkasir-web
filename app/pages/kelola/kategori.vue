@@ -2,7 +2,7 @@
 import { Plus, ChevronUp, ChevronDown, Tags } from 'lucide-vue-next'
 import type { Category } from '#shared/catalog'
 
-definePageMeta({ minRole: 'ADMIN' })
+definePageMeta({ minRole: 'ADMIN', hq: true })
 useHead({ title: 'Kategori — SuperKasir' })
 
 const { catalog, toast, reload, swapOrder } = useCatalogAdmin()

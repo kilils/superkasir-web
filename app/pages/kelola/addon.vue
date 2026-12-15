@@ -2,7 +2,7 @@
 import { Plus, ListPlus } from 'lucide-vue-next'
 import type { GroupWithOptions } from '#shared/catalog'
 
-definePageMeta({ minRole: 'ADMIN' })
+definePageMeta({ minRole: 'ADMIN', hq: true })
 useHead({ title: 'Add-on — SuperKasir' })
 
 const { catalog, toast, reload } = useCatalogAdmin()

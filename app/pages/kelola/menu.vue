@@ -3,7 +3,7 @@ import { Plus, Search, UtensilsCrossed } from 'lucide-vue-next'
 import { formatRp } from '#shared/money'
 import type { Product } from '#shared/catalog'
 
-definePageMeta({ minRole: 'ADMIN' })
+definePageMeta({ minRole: 'ADMIN', hq: true })
 useHead({ title: 'Kelola Menu — SuperKasir' })
 
 const catalog = useCatalog()

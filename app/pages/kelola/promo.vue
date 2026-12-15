@@ -3,7 +3,7 @@ import { Plus, BadgePercent } from 'lucide-vue-next'
 import { describeSchedule, localNow, scheduleStatus } from '#shared/schedule'
 import { describePromo, PROMO_TYPES, type PromoForm } from '~/utils/promo'
 
-definePageMeta({ minRole: 'ADMIN' })
+definePageMeta({ minRole: 'ADMIN', hq: true })
 useHead({ title: 'Promo — SuperKasir' })
 
 const { catalog, toast, reload } = useCatalogAdmin()

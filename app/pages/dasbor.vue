@@ -13,8 +13,8 @@ interface Live {
   yesterday: { net_sales: number; order_count: number }
   open_orders: { count: number; total: number }
   kitchen: { new: number; cooking: number; ready: number }
-  shifts: { id: string; staff_name: string; opened_at: string; opening_cash: number; device_name: string | null; device_code: string | null; sales: number; cash: number; order_count: number }[]
-  low_stock: { id: string; name: string; stock: number; threshold: number }[]
+  shifts: { id: string; staff_name: string; opened_at: string; opening_cash: number; device_name: string | null; device_code: string | null; branch_name: string; sales: number; cash: number; order_count: number }[]
+  low_stock: { id: string; name: string; stock: number; threshold: number; branch_id: string; branch_name: string }[]
   reviews_pending: number
   generated_at: string
 }
@@ -26,20 +26,24 @@ const live = ref<Live | null>(null)
 const reviews = ref<Review[]>([])
 const showResolved = ref(false)
 const loading = ref(false)
+const branch = ref<string | null>(null)
+const showBranch = computed(() => session.multiBranch && !branch.value)
 
 async function loadReviews() {
   let q = useSupabase().from('review_items').select('id, kind, order_id, message, created_at, resolved_at, resolved_by, details')
+  if (branch.value) q = q.eq('branch_id', branch.value)
   q = showResolved.value ? q.not('resolved_at', 'is', null).order('resolved_at', { ascending: false }).limit(30) : q.is('resolved_at', null).order('created_at', { ascending: false }).limit(100)
   reviews.value = await sbQuery<Review[]>(q)
 }
 async function load() {
   loading.value = true
   try {
-    const [l] = await Promise.all([rpc<Live>('dashboard_live', {}), loadReviews()])
+    const [l] = await Promise.all([rpc<Live>('dashboard_live', { p_branch: branch.value }), loadReviews()])
     live.value = l
   } catch (e) { toast.error(errorMessage(e)) } finally { loading.value = false }
 }
 await load()
+watch(branch, load)
 watch(showResolved, () => { void loadReviews().catch((e) => toast.error(errorMessage(e))) })
 
 // Perubahan transaksi/dapur di toko -> dasbor diperbarui (dijeda agar tidak terlalu sering).
@@ -94,6 +98,7 @@ async function resolve(note: string) {
         <NuxtLink to="/laporan" class="btn-outline">Laporan lengkap</NuxtLink>
       </PageHeader>
 
+      <BranchPicker v-model="branch" class="mb-4" />
       <div v-if="live" class="space-y-4">
         <div class="grid lg:grid-cols-[1.3fr_1fr] gap-4">
           <section class="card p-5">
@@ -136,6 +141,10 @@ async function resolve(note: string) {
           </div>
         </div>
 
+        <SectionCard v-if="showBranch && (live.today.branches?.length ?? 0) > 1" title="Penjualan hari ini per cabang">
+          <HBarList :items="live.today.branches!.map((b) => ({ name: b.name, value: b.total, sub: `${b.count}×` }))" :format="formatRp" />
+        </SectionCard>
+
         <SectionCard title="Penjualan per jam hari ini">
           <BarChart :items="hourly" :format="formatRp" :height="160" :every="hourly.length > 12 ? 2 : 1" label="Penjualan per jam hari ini" />
         </SectionCard>
@@ -167,7 +176,7 @@ async function resolve(note: string) {
                 <li v-for="s in live.shifts" :key="s.id" class="py-2 flex items-center gap-3 text-sm">
                   <Clock class="h-4 w-4 text-ink-3 shrink-0" />
                   <div class="flex-1 min-w-0">
-                    <div class="font-semibold">{{ s.staff_name }} <span class="font-normal text-ink-2">· {{ s.device_name ?? '-' }} {{ s.device_code }}</span></div>
+                    <div class="font-semibold">{{ s.staff_name }} <span class="font-normal text-ink-2">· <template v-if="showBranch">{{ s.branch_name }} · </template>{{ s.device_name ?? '-' }} {{ s.device_code }}</span></div>
                     <div class="text-ink-2">Buka {{ fmtTime(s.opened_at, session.timezone) }} · {{ s.order_count }} transaksi</div>
                   </div>
                   <div class="text-right tabular-nums"><div class="font-semibold">{{ formatRp(s.sales) }}</div><div class="text-xs text-ink-2">kas {{ formatRp(s.cash) }}</div></div>
@@ -177,9 +186,9 @@ async function resolve(note: string) {
             <SectionCard title="Stok menipis">
               <p v-if="!live.low_stock.length" class="text-sm text-ink-3">Semua stok aman</p>
               <ul class="divide-y divide-line/40">
-                <li v-for="p in live.low_stock" :key="p.id" class="py-2 flex items-center gap-2 text-sm">
+                <li v-for="p in live.low_stock" :key="`${p.id}:${p.branch_id}`" class="py-2 flex items-center gap-2 text-sm">
                   <PackageX class="h-4 w-4 shrink-0" :class="p.stock <= 0 ? 'text-danger' : 'text-warning'" />
-                  <span class="flex-1 truncate">{{ p.name }}</span>
+                  <span class="flex-1 truncate">{{ p.name }}<span v-if="showBranch" class="text-ink-2"> · {{ p.branch_name }}</span></span>
                   <b :class="p.stock <= 0 ? 'text-danger' : 'text-warning'">{{ p.stock }}</b>
                 </li>
               </ul>

@@ -25,6 +25,18 @@ describe('struk', () => {
     for (const l of doc.lines) expect(l.text.length).toBeLessThanOrEqual(l.big ? 16 : 32)
   })
 
+  it('nama cabang dicetak di bawah nama toko bila ada', () => {
+    const order = { number: 'INV1', status: 'PAID', created_at: '2026-12-15T05:00:00Z', paid_at: '2026-12-15T05:01:00Z', cashier_name: 'Kasir', channel_name: 'Dine In', table_no: '', customer_name: '', subtotal: 2000, service_charge: 0, tax: 0, total: 2000, change_amount: 0, void_reason: null }
+    const items = [{ product_name: 'Teh', qty: 1, unit_price: 2000, modifiers_total: 0, discount: 0, promo_name: null, note: '', modifiers: [] }]
+    const pay = [{ method: 'CASH', amount: 2000, reference: '' }]
+    const multi = buildReceipt(order, items, [], pay, { ...store, branchName: 'Bogor Kota' }).lines.map((l) => l.text.trim())
+    const at = multi.indexOf('Cabang Bogor Kota')
+    expect(at).toBeGreaterThan(multi.findIndex((l) => l.includes('Sofiah')))
+    expect(multi[at + 1]).toBe('Cibinong, Bogor')
+    const single = buildReceipt(order, items, [], pay, store).lines.map((l) => l.text)
+    expect(single.some((l) => l.includes('Cabang'))).toBe(false)
+  })
+
   it('tanggal struk di zona WIB', () => {
     expect(receiptDateTime('2026-12-15T17:30:00Z')).toBe('16/12/26 00:30')
   })

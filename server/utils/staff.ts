@@ -9,6 +9,7 @@ export interface StaffRow {
   is_default_pin: boolean
   is_active: boolean
   auth_user_id: string | null
+  all_branches: boolean
 }
 
 /** Email sintetis (tidak pernah dipakai untuk mengirim surat). */

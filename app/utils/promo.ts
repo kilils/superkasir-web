@@ -16,6 +16,8 @@ export interface PromoForm {
   min_purchase: number; max_discount: number | null; start_date: string | null; end_date: string | null; days_mask: number
   start_minute: number | null; end_minute: number | null; channel_ids: string[]; target_ids: string[]
   buy_product_id: string | null; buy_qty: number; get_product_id: string | null; get_qty: number; is_active: boolean
+  /** Cabang tempat promo berlaku; kosong = semua cabang. */
+  branch_ids?: string[]
 }
 
 export function describePromo(p: PromoForm, cat: CatalogData): string {

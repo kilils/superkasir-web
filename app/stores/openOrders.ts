@@ -19,9 +19,13 @@ export const useOpenOrders = defineStore('openOrders', {
     async load() {
       this.loading = true
       try {
-        const rows = await sbQuery<(OpenOrder & { order_items: OrderItemRow[] })[]>(useSupabase().from('orders')
+        // Pesanan terbuka cabang kerja saja (Owner/Admin pusat juga bisa melihat cabang lain lewat RLS).
+        const branchId = useSession().branch?.id
+        let q = useSupabase().from('orders')
           .select('id, number, status, channel_id, channel_name, customer_name, table_no, note, subtotal, total, created_at, cashier_name, device_id, shift_id, order_items(*)')
-          .eq('status', 'OPEN').order('created_at').returns<(OpenOrder & { order_items: OrderItemRow[] })[]>())
+          .eq('status', 'OPEN')
+        if (branchId) q = q.eq('branch_id', branchId)
+        const rows = await sbQuery<(OpenOrder & { order_items: OrderItemRow[] })[]>(q.order('created_at').returns<(OpenOrder & { order_items: OrderItemRow[] })[]>())
         this.server = rows.map(({ order_items, ...o }) => ({
           ...o, subtotal: Number(o.subtotal), total: Number(o.total),
           items: [...order_items].sort((a, b) => ((a as { sort_order?: number }).sort_order ?? 0) - ((b as { sort_order?: number }).sort_order ?? 0))
@@ -75,10 +79,11 @@ export function watchOpenOrders() {
     timer = setTimeout(() => { store.load().catch(() => {}) }, 400)
   }
   channel = useSupabase().channel('open-orders')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, reload)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', ...branchFilter() }, reload)
     .subscribe((status) => { if (status === 'SUBSCRIBED') reload() })
 }
 export function unwatchOpenOrders() {
   if (channel) void useSupabase().removeChannel(channel)
   channel = null
 }
+

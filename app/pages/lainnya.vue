@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { LogOut, Monitor, KeyRound, BarChart3, Settings, Users, BadgePercent, Ticket, Package, History, LayoutDashboard,
-  UtensilsCrossed, Tags, ListPlus, Store, MonitorSmartphone, Printer, Clock, ScrollText } from 'lucide-vue-next'
+  UtensilsCrossed, Tags, ListPlus, Store, MonitorSmartphone, Printer, Clock, ScrollText, MapPin, Building2 } from 'lucide-vue-next'
 import { ROLE_LABEL, type Role } from '~/utils/settings'
 useHead({ title: 'Lainnya — SuperKasir' })
 
@@ -10,7 +10,17 @@ const { device } = useDevice()
 const printer = usePrinter()
 const printerLabel = computed(() => (printer.direct ? `${printer.config.name || 'Printer'} · ${printer.status === 'ready' ? 'tersambung' : 'belum tersambung'}` : 'Cetak lewat browser'))
 const showPin = ref(false)
-interface Tile { to: string; icon: unknown; label: string; hint: string; min: Role }
+interface Tile {
+  to: string
+  icon: unknown
+  label: string
+  hint: string
+  min: Role
+  /** Hanya kantor pusat. */
+  hq?: boolean
+  /** Hanya bila ada lebih dari satu cabang. */
+  multi?: boolean
+}
 const groups: { title: string; tiles: Tile[] }[] = [
   { title: 'Penjualan', tiles: [
     { to: '/dasbor', icon: LayoutDashboard, label: 'Dasbor', hint: 'Pantau toko & perlu ditinjau', min: 'ADMIN' },
@@ -19,22 +29,24 @@ const groups: { title: string; tiles: Tile[] }[] = [
     { to: '/riwayat-shift', icon: Clock, label: 'Riwayat Shift', hint: 'Rekap kas & selisih', min: 'ADMIN' },
   ] },
   { title: 'Kelola', tiles: [
-    { to: '/kelola/menu', icon: UtensilsCrossed, label: 'Menu', hint: 'Daftar menu, harga, foto', min: 'ADMIN' },
-    { to: '/kelola/kategori', icon: Tags, label: 'Kategori', hint: 'Kelompok & urutan menu', min: 'ADMIN' },
-    { to: '/kelola/addon', icon: ListPlus, label: 'Add-on', hint: 'Topping, sambal, level pedas', min: 'ADMIN' },
-    { to: '/kelola/channel', icon: Store, label: 'Channel & Harga', hint: 'Dine in, take away, ojol', min: 'ADMIN' },
-    { to: '/kelola/promo', icon: BadgePercent, label: 'Promo', hint: 'Diskon terjadwal', min: 'ADMIN' },
-    { to: '/kelola/voucher', icon: Ticket, label: 'Voucher', hint: 'Kode voucher & kuota', min: 'ADMIN' },
+    { to: '/kelola/menu', icon: UtensilsCrossed, label: 'Menu', hint: 'Daftar menu, harga, foto', min: 'ADMIN', hq: true },
+    { to: '/kelola/menu-cabang', icon: Building2, label: 'Menu Cabang', hint: 'Harga cabang, tampil, habis', min: 'ADMIN', multi: true },
+    { to: '/kelola/kategori', icon: Tags, label: 'Kategori', hint: 'Kelompok & urutan menu', min: 'ADMIN', hq: true },
+    { to: '/kelola/addon', icon: ListPlus, label: 'Add-on', hint: 'Topping, sambal, level pedas', min: 'ADMIN', hq: true },
+    { to: '/kelola/channel', icon: Store, label: 'Channel & Harga', hint: 'Dine in, take away, ojol', min: 'ADMIN', hq: true },
+    { to: '/kelola/promo', icon: BadgePercent, label: 'Promo', hint: 'Diskon terjadwal', min: 'ADMIN', hq: true },
+    { to: '/kelola/voucher', icon: Ticket, label: 'Voucher', hint: 'Kode voucher & kuota', min: 'ADMIN', hq: true },
     { to: '/kelola/stok', icon: Package, label: 'Stok', hint: 'Stok menu & riwayat', min: 'ADMIN' },
   ] },
   { title: 'Toko', tiles: [
+    { to: '/kelola/cabang', icon: MapPin, label: 'Cabang', hint: 'Daftar cabang, alamat struk', min: 'OWNER' },
     { to: '/kelola/pengguna', icon: Users, label: 'Pengguna', hint: 'Akun & PIN staf', min: 'OWNER' },
     { to: '/kelola/perangkat', icon: MonitorSmartphone, label: 'Perangkat', hint: 'Perangkat terdaftar', min: 'OWNER' },
-    { to: '/pengaturan', icon: Settings, label: 'Pengaturan', hint: 'Toko, struk, pajak, QRIS', min: 'ADMIN' },
+    { to: '/pengaturan', icon: Settings, label: 'Pengaturan', hint: 'Toko, struk, pajak, QRIS', min: 'ADMIN', hq: true },
     { to: '/log-aktivitas', icon: ScrollText, label: 'Log Aktivitas', hint: 'Siapa mengubah apa', min: 'OWNER' },
   ] },
 ]
-const visible = computed(() => groups.map((g) => ({ ...g, tiles: g.tiles.filter((t) => session.can(t.min)) })).filter((g) => g.tiles.length))
+const visible = computed(() => groups.map((g) => ({ ...g, tiles: g.tiles.filter((t) => session.can(t.min) && (!t.hq || session.hq) && (!t.multi || session.branches.length > 1)) })).filter((g) => g.tiles.length))
 async function logout() {
   try { await session.logout() } catch (e) { useToast().error(errorMessage(e)); return }
   cart.clear()
@@ -49,7 +61,7 @@ async function logout() {
         <div class="h-14 w-14 rounded-full bg-maroon text-white grid place-items-center text-xl font-bold">{{ session.staff?.name.slice(0, 1).toUpperCase() }}</div>
         <div class="flex-1 min-w-0">
           <div class="font-bold text-lg">{{ session.staff?.name }}</div>
-          <div class="text-sm text-ink-2">{{ session.staff ? ROLE_LABEL[session.staff.role] : '' }} · {{ session.store?.name }}</div>
+          <div class="text-sm text-ink-2">{{ session.staff ? ROLE_LABEL[session.staff.role] : '' }} · {{ session.store?.name }}<template v-if="session.multiBranch"> · <span data-testid="profile-branch">Cabang {{ session.branchName }}</span></template></div>
         </div>
         <button class="btn-outline" @click="logout"><LogOut class="h-4 w-4" /> Keluar</button>
       </section>

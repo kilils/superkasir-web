@@ -12,7 +12,7 @@ interface Public {
   discounts: { source: string; name: string; amount: number }[]
   payments: { method: string; amount: number; reference: string }[]
   store: { name: string; address: string; phone: string; timezone: string; receiptHeader: string; receiptFooter: string
-    logoUrl: string | null; servicePercent: number; taxName: string; taxPercent: number }
+    logoUrl: string | null; servicePercent: number; taxName: string; taxPercent: number; branchName?: string }
 }
 const route = useRoute()
 const { data, error } = await useFetch<Public>(`/api/r/${encodeURIComponent(String(route.params.token))}`, { server: false })
@@ -39,6 +39,7 @@ const wa = computed(() => {
     <template v-else>
       <header class="text-center mb-4 print:hidden">
         <h1 class="text-xl font-bold">{{ data.store.name }}</h1>
+        <p v-if="data.store.branchName" class="text-sm font-semibold text-maroon">Cabang {{ data.store.branchName }}</p>
         <p class="text-ink-2">{{ data.order.status === 'VOID' ? 'Transaksi ini telah dibatalkan' : `Terima kasih! Total ${formatRp(data.order.total)}` }}</p>
       </header>
       <div v-if="data.order.status === 'VOID'" class="rounded-xl bg-danger/10 text-danger p-3 text-sm font-medium mb-4 text-center print:hidden">DIBATALKAN</div>

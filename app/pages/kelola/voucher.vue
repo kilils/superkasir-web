@@ -3,12 +3,13 @@ import { Plus, Ticket, Trash2 } from 'lucide-vue-next'
 import { formatPercent, formatRp } from '#shared/money'
 import { describeSchedule, localNow, scheduleStatus } from '#shared/schedule'
 
-definePageMeta({ minRole: 'ADMIN' })
+definePageMeta({ minRole: 'ADMIN', hq: true })
 useHead({ title: 'Voucher — SuperKasir' })
 
 interface VForm {
   id?: string; code: string; name: string; type: 'PERCENT' | 'AMOUNT'; value: number; min_purchase: number; max_discount: number | null
   start_date: string | null; end_date: string | null; days_mask: number; quota: number | null; used_count: number; stackable: boolean; is_active: boolean
+  branch_ids: string[]
 }
 const { catalog, toast, reload } = useCatalogAdmin()
 const session = useSession()
@@ -29,8 +30,8 @@ const maxDiscount = computed({ get: () => editing.value?.max_discount ?? 0, set:
 const quotaText = computed({ get: () => (editing.value?.quota == null ? '' : String(editing.value.quota)),
   set: (s: string) => { editing.value!.quota = s.trim() === '' ? null : Math.max(0, Math.floor(Number(s) || 0)) } })
 function open(v?: VForm) {
-  editing.value = v ? { ...v, value: Number(v.value) } : { code: '', name: '', type: 'PERCENT', value: 10, min_purchase: 0, max_discount: null,
-    start_date: null, end_date: null, days_mask: 127, quota: null, used_count: 0, stackable: true, is_active: true }
+  editing.value = v ? { ...v, value: Number(v.value), branch_ids: [...(v.branch_ids ?? [])] } : { code: '', name: '', type: 'PERCENT', value: 10, min_purchase: 0, max_discount: null,
+    start_date: null, end_date: null, days_mask: 127, quota: null, used_count: 0, stackable: true, is_active: true, branch_ids: [] }
 }
 function validate(v: VForm) {
   if (!/^[A-Z0-9_-]{2,20}$/.test(v.code)) return 'Kode voucher 2–20 huruf/angka (tanpa spasi)'
@@ -49,7 +50,7 @@ async function save() {
   busy.value = true
   const row = { code: v.code, name: v.name.trim(), type: v.type, value: v.value, min_purchase: v.min_purchase,
     max_discount: v.type === 'PERCENT' ? v.max_discount : null, start_date: v.start_date || null, end_date: v.end_date || null,
-    days_mask: v.days_mask, quota: v.quota, stackable: v.stackable, is_active: v.is_active }
+    days_mask: v.days_mask, quota: v.quota, stackable: v.stackable, is_active: v.is_active, branch_ids: v.branch_ids }
   const sb = useSupabase()
   try {
     if (v.id) await sbQuery(sb.from('vouchers').update(row).eq('id', v.id))
@@ -128,6 +129,7 @@ async function remove() {
             <div><label class="label" for="v-ed">Berakhir</label><input id="v-ed" v-model="editing.end_date" type="date" class="input"></div>
           </div>
           <div><div class="label">Hari berlaku</div><DaysPicker v-model="editing.days_mask" /></div>
+          <BranchScope v-model="editing.branch_ids" />
           <ToggleSwitch v-model="editing.is_active" label="Aktif" />
         </div>
       </div>

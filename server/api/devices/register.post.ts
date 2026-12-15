@@ -12,7 +12,8 @@ export default defineEventHandler(async (event) => {
 
   const body = await readBody<Record<string, unknown>>(event)
   const name = cleanName(body?.name, 40, 'Nama perangkat')
-  const { token: deviceToken, device } = await registerDevice(owner.store_id, name, parseKind(body?.kind), owner.id)
+  const branchId = body?.branchId ? (await requireBranch(db, owner.store_id, body.branchId)).id : undefined
+  const { token: deviceToken, device } = await registerDevice(owner.store_id, name, parseKind(body?.kind), owner.id, branchId)
   await audit(db, { storeId: owner.store_id, actor: owner, deviceId: device.id, action: 'DEVICE_REGISTER',
     summary: `Perangkat baru didaftarkan: ${device.name} (${device.code})`, details: { device_id: device.id, kind: device.kind } })
   return { deviceToken, device }

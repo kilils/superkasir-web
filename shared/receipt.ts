@@ -56,6 +56,8 @@ export interface ReceiptItem {
 }
 export interface ReceiptStore {
   name: string; address: string; phone: string; receiptHeader: string; receiptFooter: string
+  /** Diisi bila toko punya lebih dari satu cabang. */
+  branchName?: string
   servicePercent: number; taxName: string; taxPercent: number; paperWidthMm: number
 }
 
@@ -73,6 +75,7 @@ export function buildReceipt(o: ReceiptOrder, items: ReceiptItem[], discounts: {
   payments: { method: string; amount: number; reference: string }[], s: ReceiptStore, opts: { reprint?: boolean; timeZone?: string } = {}) {
   const doc = new ReceiptDoc(s.paperWidthMm >= 80 ? 48 : 32)
   doc.center(s.name, { bold: true, big: true })
+  if (s.branchName) doc.center(`Cabang ${s.branchName}`)
   if (s.address) doc.center(s.address)
   if (s.phone) doc.center(s.phone)
   if (s.receiptHeader) doc.center(s.receiptHeader)
@@ -120,7 +123,7 @@ export function buildReceipt(o: ReceiptOrder, items: ReceiptItem[], discounts: {
 }
 
 export interface ShiftReportData {
-  storeName: string; openedAt: string; openedBy: string; closedAt: string | null; closedBy: string | null
+  storeName: string; branchName?: string; openedAt: string; openedBy: string; closedAt: string | null; closedBy: string | null
   orderCount: number; discounts: number; sales: number; payments: { method: string; total: number; count: number }[]
   openingCash: number; expectedCash: number; closingCash: number | null; note: string; paperWidthMm: number
 }
@@ -128,6 +131,7 @@ export interface ShiftReportData {
 export function buildShiftReport(d: ShiftReportData, timeZone?: string) {
   const doc = new ReceiptDoc(d.paperWidthMm >= 80 ? 48 : 32)
   doc.center(d.storeName, { bold: true })
+  if (d.branchName) doc.center(`Cabang ${d.branchName}`)
   doc.center('LAPORAN TUTUP SHIFT', { bold: true })
   doc.separator()
   doc.row('Dibuka', receiptDateTime(d.openedAt, timeZone))
