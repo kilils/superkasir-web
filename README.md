@@ -1,1 +1,106 @@
+# SuperKasir Web
 
+Versi web SuperKasir: aplikasi kasir (POS) untuk **Ayam Warkop Sofiah**.
+Aplikasi ini berdiri sendiri: data **tidak** tersinkron dengan aplikasi Android.
+
+- **Frontend:** Nuxt 4 (Vue 3) + Pinia + Tailwind CSS 4, mode SPA.
+- **Backend:** Supabase (PostgreSQL + Row Level Security + RPC + Auth + Realtime) dan server route Nuxt untuk operasi sensitif (setup, pendaftaran perangkat, login PIN).
+- **Hosting:** Netlify.
+
+## Status
+
+| Tahap | Isi | Status |
+|---|---|---|
+| 1 | Skema DB + RLS, Owner & perangkat, login PIN, kasir, pembayaran, shift, struk | ✅ selesai |
+| 2 | Layar dapur realtime, open bill, mode offline kasir | ⏳ berikutnya |
+| 3 | Kelola menu, promo/voucher, stok, laporan, dashboard Owner, struk digital | ⏳ |
+
+## Cara kerja login
+
+1. **Owner** membuat toko di halaman *Buat akun Owner* (hanya muncul sekali, saat database masih kosong).
+2. Setiap perangkat (HP, PC kasir, TV dapur) **didaftarkan oleh Owner** dengan email + kata sandi Owner. Perangkat mendapat kode: `K1, K2…` (kasir), `D1…` (dapur), `T1…` (TV).
+3. Staf memilih nama lalu memasukkan **PIN**. PIN diperiksa di server (hash scrypt). Setelah 5 kali salah, login staf itu dikunci 30 detik, lalu terus berlipat sampai maks. 15 menit.
+
+PIN bawaan staf awal (**segera ganti**):
+
+| Staf | Peran | PIN |
+|---|---|---|
+| Kasir | Kasir | `1111` |
+| Dapur | Dapur | `3333` |
+
+Nomor nota per perangkat: `INV{yyMMdd}-{kode perangkat}-{urut}`, contoh `INV261215-K1-0001`.
+
+## Pengembangan lokal
+
+Butuh Node 22 dan Docker.
+
+```bash
+npm install
+npm run db:start          # Supabase lokal (Postgres di :54322, API di :54321)
+npx supabase status -o env
+```
+
+Salin `.env.example` ke `.env`, isi dengan `API_URL`, `PUBLISHABLE_KEY`, `SECRET_KEY` dari perintah di atas, lalu:
+
+```bash
+npm run dev               # http://localhost:3000
+```
+
+## Tes
+
+```bash
+npm test                  # unit test (pricing, keranjang, struk)
+npm run test:db           # tes database: RLS, RPC, transaksi (butuh Supabase lokal)
+npm run typecheck
+npm run test:e2e          # Playwright; MENGOSONGKAN database lokal sebelum jalan
+```
+
+GitHub Actions (`.github/workflows/ci.yml`) menjalankan semua tes di atas pada setiap push dan pull request.
+
+## Deploy
+
+### 1. Database Supabase
+
+Terapkan migrasi ke project Supabase (pilih salah satu):
+
+```bash
+npx supabase link --project-ref <REF>
+npx supabase db push
+```
+
+atau dengan Personal Access Token:
+
+```bash
+SUPABASE_PROJECT_REF=<REF> SUPABASE_ACCESS_TOKEN=<TOKEN> npm run db:migrate:remote
+```
+
+Di dasbor Supabase › **Authentication › Sign In / Providers**, matikan **Allow new users to sign up**. Akun dibuat hanya oleh server aplikasi.
+
+### 2. Netlify
+
+Hubungkan repo ini ke Netlify. Build sudah diatur di `netlify.toml`. Isi **Site configuration › Environment variables**:
+
+| Variabel | Isi | Rahasia? |
+|---|---|---|
+| `NUXT_PUBLIC_SUPABASE_URL` | `https://<REF>.supabase.co` | tidak |
+| `NUXT_PUBLIC_SUPABASE_KEY` | Publishable key (`sb_publishable_…`) | tidak |
+| `NUXT_SUPABASE_SECRET_KEY` | Secret key (`sb_secret_…`) | **ya** — jangan pernah di-commit |
+| `NUXT_SETUP_CODE` | Kode bebas yang harus diisi saat membuat akun Owner | disarankan |
+
+`NUXT_SETUP_CODE` mencegah orang lain membuat akun Owner lebih dulu sebelum Anda. Setelah akun Owner dibuat, halaman setup tertutup dengan sendirinya.
+
+### 3. Pertama kali dipakai
+
+1. Buka situs → **Mulai setup** → isi data toko, email & kata sandi Owner, PIN Owner.
+2. Perangkat ini otomatis terdaftar sebagai `K1`.
+3. Masuk sebagai Kasir (PIN `1111`) dan Dapur (PIN `3333`), lalu ganti PIN masing-masing di **Lainnya › Ganti PIN**.
+
+## Struktur
+
+```
+app/          halaman, komponen, store Pinia (frontend)
+server/api/   setup, perangkat, login PIN (pakai secret key, hanya di server)
+shared/       logika bersama: harga/promo/voucher, keranjang, struk
+supabase/     migrasi SQL: skema, keamanan (RLS), RPC, data awal menu
+tests/        unit, db, e2e
+```

@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+/* Warna sama dengan aplikasi Android (Theme.kt). */
+@theme {
+  --color-maroon: #8B1E1E;
+  --color-maroon-dark: #5E0F12;
+  --color-maroon-50: #FFF0EE;
+  --color-maroon-100: #FFDAD5;
+  --color-gold: #F5B700;
+  --color-gold-100: #FFDF9E;
+  --color-gold-ink: #7A5900;
+  --color-bg: #FFF8F6;
+  --color-surface: #FFFFFF;
+  --color-surface-2: #FCEAE7;
+  --color-line: #D8C2BF;
+  --color-ink: #231918;
+  --color-ink-2: #534341;
+  --color-ink-3: #857371;
+  --color-success: #1E8E3E;
+  --color-warning: #E37400;
+  --color-danger: #BA1A1A;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+@layer base {
+  html, body, #__nuxt { height: 100%; }
+  body { @apply bg-bg text-ink antialiased; -webkit-tap-highlight-color: transparent; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 3px solid var(--color-gold); outline-offset: 2px; }
+}
+
+@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 h-11 font-semibold transition select-none disabled:opacity-50; }
+@utility btn-primary { @apply btn bg-maroon text-white hover:bg-maroon-dark active:scale-[.98]; }
+@utility btn-gold { @apply btn bg-gold text-ink hover:brightness-95 active:scale-[.98]; }
+@utility btn-outline { @apply btn border border-line bg-surface text-ink hover:bg-maroon-50; }
+@utility btn-ghost { @apply btn text-maroon hover:bg-maroon-50; }
+@utility btn-danger { @apply btn bg-danger text-white hover:brightness-95; }
+@utility card { @apply rounded-2xl bg-surface border border-line/60 shadow-sm; }
+@utility input { @apply w-full h-11 rounded-xl border border-line bg-surface px-3 text-ink placeholder:text-ink-3 focus:border-maroon focus:outline-none focus:ring-2 focus:ring-maroon/20; }
+@utility label { @apply block text-sm font-medium text-ink-2 mb-1; }
+@utility chip { @apply inline-flex items-center gap-1 rounded-full border border-line px-3 h-9 text-sm font-medium bg-surface hover:bg-maroon-50 whitespace-nowrap; }
+@utility chip-on { @apply bg-maroon! text-white! border-maroon! hover:bg-maroon-dark!; }
+
+/* Cetak struk: hanya elemen .print-area yang dicetak. */
+@media print {
+  body * { visibility: hidden !important; }
+  .print-area, .print-area * { visibility: visible !important; }
+  .print-area { position: absolute; left: 0; top: 0; }
+}

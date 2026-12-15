@@ -1,0 +1,14 @@
+node_modules
+.nuxt
+.output
+.data
+.netlify
+dist
+.env
+.env.*
+!.env.example
+supabase/.temp
+supabase/.branches
+test-results
+playwright-report
+*.log
