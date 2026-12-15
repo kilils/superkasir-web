@@ -42,6 +42,8 @@ const mode = ref<(typeof MODES)[number]['key']>('RESTOCK')
 const qty = ref<number | null>(null)
 const note = ref('')
 const busy = ref(false)
+/** Stok terkini menu yang sedang diubah (ikut berubah bila data cabang selesai dimuat). */
+const curStock = computed(() => (adjusting.value ? stockMap.value.get(adjusting.value.id) ?? 0 : 0))
 function open(p: Row) { adjusting.value = p; mode.value = 'RESTOCK'; qty.value = null; note.value = '' }
 async function refresh() {
   await Promise.all([loadStock(), tab.value === 'riwayat' ? loadMoves() : Promise.resolve()])
@@ -140,7 +142,7 @@ watch(tab, (t) => { if (t === 'riwayat') void loadMoves() })
 
     <UiModal v-if="adjusting" :title="adjusting.name" @close="adjusting = null">
       <div class="space-y-4 pb-2">
-        <p>Stok saat ini<template v-if="session.multiBranch"> di {{ branchName }}</template>: <b>{{ adjusting.branchStock }}</b></p>
+        <p>Stok saat ini<template v-if="session.multiBranch"> di {{ branchName }}</template>: <b>{{ curStock }}</b></p>
         <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Jenis perubahan">
           <button v-for="m in MODES" :key="m.key" type="button" role="radio" :aria-checked="mode === m.key" class="chip justify-center h-10" :class="mode === m.key && 'chip-on'" @click="mode = m.key">{{ m.label }}</button>
         </div>
@@ -149,7 +151,7 @@ watch(tab, (t) => { if (t === 'riwayat') void loadMoves() })
           <label class="label" for="adj-qty">{{ mode === 'ADJUST' ? 'Jumlah stok sebenarnya' : 'Jumlah' }}</label>
           <input id="adj-qty" v-model.number="qty" type="number" min="0" inputmode="numeric" class="input text-lg font-semibold" autofocus>
           <p v-if="qty != null && qty >= 0" class="text-sm text-ink-2 mt-1">
-            Stok menjadi <b>{{ mode === 'RESTOCK' ? adjusting.branchStock + qty : mode === 'WASTE' ? adjusting.branchStock - qty : qty }}</b>
+            Stok menjadi <b>{{ mode === 'RESTOCK' ? curStock + qty : mode === 'WASTE' ? curStock - qty : qty }}</b>
           </p>
         </div>
         <div><label class="label" for="adj-note">Catatan</label><input id="adj-note" v-model="note" class="input" maxlength="200"></div>

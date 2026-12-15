@@ -102,7 +102,8 @@ function reset() { for (const [id, d] of saved.value) draft.set(id, { ...d }) }
       </div>
 
       <EmptyState v-if="!list.length && !loading" :icon="Store" title="Menu tidak ditemukan" />
-      <div v-else class="card overflow-x-auto">
+      <!-- Nonaktif selama data cabang dimuat agar isian tidak tertimpa. -->
+      <fieldset v-else class="card overflow-x-auto min-w-0" :disabled="loading" :aria-busy="loading">
         <table class="w-full text-sm" data-testid="branch-menu">
           <thead class="text-left text-ink-2 border-b border-line/60">
             <tr>
@@ -137,7 +138,7 @@ function reset() { for (const [id, d] of saved.value) draft.set(id, { ...d }) }
             </tr>
           </tbody>
         </table>
-      </div>
+      </fieldset>
     </div>
 
     <div v-if="changed.length" class="fixed bottom-0 inset-x-0 lg:left-auto lg:right-6 lg:bottom-6 z-30 bg-surface border-t lg:border border-line/60 lg:rounded-2xl shadow-lg p-3 flex items-center gap-3">
