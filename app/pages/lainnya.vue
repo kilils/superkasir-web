@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { LogOut, Monitor, KeyRound, BarChart3, Settings, Users, BadgePercent, Ticket, Package, History, LayoutDashboard,
-  UtensilsCrossed, Tags, ListPlus, Store, MonitorSmartphone, Printer, Clock, ScrollText, MapPin, Building2 } from 'lucide-vue-next'
+  UtensilsCrossed, Tags, ListPlus, Store, MonitorSmartphone, Printer, Clock, ScrollText, MapPin, Building2,
+  Wheat, ShoppingBasket, ClipboardCheck, ChefHat } from 'lucide-vue-next'
 import { ROLE_LABEL, type Role } from '~/utils/settings'
 useHead({ title: 'Lainnya — SuperKasir' })
 
@@ -37,6 +38,12 @@ const groups: { title: string; tiles: Tile[] }[] = [
     { to: '/kelola/promo', icon: BadgePercent, label: 'Promo', hint: 'Diskon terjadwal', min: 'ADMIN', hq: true },
     { to: '/kelola/voucher', icon: Ticket, label: 'Voucher', hint: 'Kode voucher & kuota', min: 'ADMIN', hq: true },
     { to: '/kelola/stok', icon: Package, label: 'Stok', hint: 'Stok menu & riwayat', min: 'ADMIN' },
+  ] },
+  { title: 'Bahan & HPP', tiles: [
+    { to: '/kelola/bahan', icon: Wheat, label: 'Bahan Baku', hint: 'Stok bahan & harga rata-rata', min: 'ADMIN' },
+    { to: '/kelola/pembelian', icon: ShoppingBasket, label: 'Pembelian', hint: 'Catat belanja bahan', min: 'ADMIN' },
+    { to: '/kelola/opname', icon: ClipboardCheck, label: 'Stock Opname', hint: 'Hitung fisik & selisih', min: 'ADMIN' },
+    { to: '/kelola/resep', icon: ChefHat, label: 'Resep & HPP', hint: 'Takaran bahan, modal, margin', min: 'ADMIN' },
   ] },
   { title: 'Toko', tiles: [
     { to: '/kelola/cabang', icon: MapPin, label: 'Cabang', hint: 'Daftar cabang, alamat struk', min: 'OWNER' },

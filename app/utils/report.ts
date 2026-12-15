@@ -9,8 +9,16 @@ export interface SalesReport {
   hourly: { hour: number; total: number; count: number }[]
   payments: { method: string; total: number; count: number }[]
   channels: Named[]; categories: Named[]; cashiers: Named[]
-  branches?: (Named & { id: string })[]
-  products: { name: string; qty: number; total: number }[]
+  branches?: (Named & { id: string; cogs?: number; gross_profit?: number })[]
+  products: { name: string; qty: number; total: number; cost?: number; profit?: number; has_cost?: boolean; uncosted_qty?: number }[]
+  /** HPP & laba kotor (tahap 4B). Laba kotor = penjualan setelah diskon (tanpa pajak & service) - HPP. */
+  cogs?: number; gross_profit?: number; uncosted_qty?: number; uncosted_products?: string[]
+}
+
+/** Margin laba kotor (%) dari pendapatan setelah diskon. */
+export function grossMargin(r: Pick<SalesReport, 'cogs' | 'gross_profit'>): number | null {
+  const rev = (r.gross_profit ?? 0) + (r.cogs ?? 0)
+  return rev > 0 ? Math.round(((r.gross_profit ?? 0) / rev) * 1000) / 10 : null
 }
 
 export const METHOD_LABEL: Record<string, string> = { CASH: 'Tunai', QRIS: 'QRIS', TRANSFER: 'Transfer Bank', EWALLET: 'E-Wallet' }
@@ -30,15 +38,16 @@ export function reportCsv(r: SalesReport, storeName: string, branchLabel = ''): 
     [`Laporan Penjualan ${storeName}`], ...(branchLabel ? [['Cabang', branchLabel]] : []), [`Periode`, r.from === r.to ? r.from : `${r.from} s.d. ${r.to}`], [],
     ['Ringkasan'], ['Penjualan kotor', r.gross_sales], ['Diskon promo & voucher', -r.discounts], ['Service charge', r.service_charge],
     ['Pajak', r.tax], ['Penjualan bersih', r.net_sales], ['Transaksi', r.order_count], ['Item terjual', r.item_count],
-    ['Rata-rata per transaksi', avgTicket(r)], ['Transaksi dibatalkan', r.void_count], [],
+    ['Rata-rata per transaksi', avgTicket(r)], ['Transaksi dibatalkan', r.void_count],
+    ['HPP', r.cogs ?? 0], ['Laba kotor', r.gross_profit ?? 0], [],
     ['Per hari', 'Penjualan', 'Transaksi'], ...r.daily.map((d) => [d.date, d.total, d.count]), [],
     ['Per jam', 'Penjualan', 'Transaksi'], ...r.hourly.map((h) => [`${String(h.hour).padStart(2, '0')}:00`, h.total, h.count]), [],
     ['Metode pembayaran', 'Total', 'Transaksi'], ...r.payments.map((p) => [METHOD_LABEL[p.method] ?? p.method, p.total, p.count]), [],
     ['Channel', 'Total', 'Transaksi'], ...r.channels.map((c) => [c.name, c.total, c.count]), [],
     ['Kategori', 'Total', 'Porsi'], ...r.categories.map((c) => [c.name, c.total, c.count]), [],
-    ...((r.branches?.length ?? 0) > 1 ? [['Cabang', 'Total', 'Transaksi'], ...r.branches!.map((b) => [b.name, b.total, b.count]), []] : []),
+    ...((r.branches?.length ?? 0) > 1 ? [['Cabang', 'Total', 'Transaksi', 'HPP', 'Laba kotor'], ...r.branches!.map((b) => [b.name, b.total, b.count, b.cogs ?? 0, b.gross_profit ?? 0]), []] : []),
     ['Kasir', 'Total', 'Transaksi'], ...r.cashiers.map((c) => [c.name, c.total, c.count]), [],
-    ['Menu', 'Terjual', 'Total'], ...r.products.map((p) => [p.name, p.qty, p.total]),
+    ['Menu', 'Terjual', 'Total', 'HPP', 'Laba kotor'], ...r.products.map((p) => [p.name, p.qty, p.total, p.has_cost ? p.cost ?? 0 : '', p.has_cost ? p.profit ?? 0 : '']),
   ]
   return '﻿' + rows.map((row) => row.map(q).join(';')).join('\r\n')
 }

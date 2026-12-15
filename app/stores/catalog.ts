@@ -59,7 +59,7 @@ export const useCatalog = defineStore('catalog', {
         const [categories, products, branchRows, channels, prices, groups, options, links, promos, vouchers] = await Promise.all([
           q<Category[]>(sb.from('categories').select('id, name, sort_order, color, is_active').order('sort_order')),
           q<Omit<Product, 'stock' | 'sold_out'>[]>(sb.from('products').select('id, category_id, name, description, price, sku, badge, image_url, is_active, track_stock, low_stock_threshold, sort_order').order('sort_order')),
-          q<ProductBranch[]>(sb.from('product_branches').select('product_id, branch_id, price, is_available, stock, sold_out').eq('branch_id', branchId)),
+          q<ProductBranch[]>(sb.from('product_branches').select('product_id, branch_id, price, is_available, stock, sold_out, portions').eq('branch_id', branchId)),
           q<Channel[]>(sb.from('channels').select('id, name, markup_percent, round_to, is_active, sort_order').order('sort_order')),
           q<{ product_id: string; channel_id: string; price: number }[]>(sb.from('product_channel_prices').select('product_id, channel_id, price')),
           q<Omit<GroupWithOptions, 'options'>[]>(sb.from('modifier_groups').select('id, name, min_select, max_select, sort_order, is_active').order('sort_order')),

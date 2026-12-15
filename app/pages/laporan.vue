@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { Download, Table2, BarChart3 } from 'lucide-vue-next'
+import { AlertTriangle, Download, Table2, BarChart3 } from 'lucide-vue-next'
 import { formatRp } from '#shared/money'
 import { localNow } from '#shared/schedule'
 import { addDays, fmtDay, fmtDayShort } from '~/utils/dates'
-import { avgTicket, METHOD_LABEL, reportCsv, type SalesReport } from '~/utils/report'
+import { avgTicket, grossMargin, METHOD_LABEL, reportCsv, type SalesReport } from '~/utils/report'
 
 definePageMeta({ minRole: 'ADMIN' })
 useHead({ title: 'Laporan Penjualan — SuperKasir' })
@@ -52,6 +52,9 @@ const chart = computed(() => {
 })
 const chartTitle = computed(() => (multiDay.value && chartMode.value === 'day' ? 'Penjualan per hari' : 'Penjualan per jam'))
 const every = computed(() => (chart.value.length > 16 ? Math.ceil(chart.value.length / 8) : chart.value.length > 12 ? 2 : 1))
+const margin = computed(() => (report.value ? grossMargin(report.value) : null))
+const pct = (n: number | null) => (n === null ? '—' : `${String(n).replace('.', ',')}%`)
+const showProfit = ref(false)
 const subtitle = computed(() => (branchLabel.value ? `${branchLabel.value} · ` : '') + (range.value[0] === range.value[1] ? fmtDay(range.value[0], true) : `${fmtDay(range.value[0])} – ${fmtDay(range.value[1])}`))
 
 function exportCsv() {
@@ -82,12 +85,23 @@ function exportCsv() {
       </div>
 
       <div v-if="report" class="space-y-4 transition-opacity" :class="loading && 'opacity-60'">
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
           <div class="card p-4"><div class="text-sm text-ink-2">Penjualan bersih</div><div class="text-2xl font-bold" data-testid="net-sales">{{ formatRp(report.net_sales) }}</div></div>
           <div class="card p-4"><div class="text-sm text-ink-2">Transaksi</div><div class="text-2xl font-bold">{{ report.order_count }}</div></div>
           <div class="card p-4"><div class="text-sm text-ink-2">Rata-rata / transaksi</div><div class="text-2xl font-bold">{{ formatRp(avgTicket(report)) }}</div></div>
           <div class="card p-4"><div class="text-sm text-ink-2">Total diskon</div><div class="text-2xl font-bold">{{ formatRp(report.discounts) }}</div></div>
+          <div class="card p-4"><div class="text-sm text-ink-2">HPP</div><div class="text-2xl font-bold" data-testid="cogs">{{ formatRp(report.cogs ?? 0) }}</div></div>
+          <div class="card p-4">
+            <div class="text-sm text-ink-2">Laba kotor</div>
+            <div class="text-2xl font-bold" :class="(report.gross_profit ?? 0) < 0 && 'text-danger'" data-testid="gross-profit">{{ (report.gross_profit ?? 0) < 0 ? '-' : '' }}{{ formatRp(Math.abs(report.gross_profit ?? 0)) }}</div>
+            <div class="text-xs text-ink-2">Margin {{ pct(margin) }}</div>
+          </div>
         </div>
+        <p v-if="report.uncosted_products?.length" class="rounded-xl bg-gold-100 text-gold-ink p-3 text-sm flex gap-2" data-testid="uncosted">
+          <AlertTriangle class="h-4 w-4 shrink-0 mt-0.5" />
+          <span>{{ report.uncosted_qty }} porsi terjual belum punya HPP ({{ report.uncosted_products.slice(0, 5).join(', ') }}{{ report.uncosted_products.length > 5 ? `, +${report.uncosted_products.length - 5} lainnya` : '' }}), laba kotor jadi lebih tinggi dari sebenarnya.
+            <NuxtLink to="/kelola/resep" class="underline font-semibold">Atur di Resep & HPP</NuxtLink></span>
+        </p>
 
         <SectionCard :title="chartTitle">
           <template #actions>
@@ -113,7 +127,7 @@ function exportCsv() {
         </SectionCard>
 
         <SectionCard v-if="!branch && (report.branches?.length ?? 0) > 1" title="Per cabang">
-          <HBarList :items="report.branches!.map((b) => ({ name: b.name, value: b.total, sub: `${b.count}×` }))" :format="formatRp" />
+          <HBarList :items="report.branches!.map((b) => ({ name: b.name, value: b.total, sub: `${b.count}× · laba ${formatRp(b.gross_profit ?? 0)}` }))" :format="formatRp" />
         </SectionCard>
 
         <div class="grid lg:grid-cols-2 gap-4">
@@ -125,13 +139,23 @@ function exportCsv() {
 
         <div class="grid lg:grid-cols-[1fr_360px] gap-4 items-start">
           <SectionCard title="Menu terjual">
+            <template #actions>
+              <div class="flex gap-1">
+                <button class="chip h-8" :class="!showProfit && 'chip-on'" :aria-pressed="!showProfit" @click="showProfit = false">Penjualan</button>
+                <button class="chip h-8" :class="showProfit && 'chip-on'" :aria-pressed="showProfit" @click="showProfit = true">Laba</button>
+              </div>
+            </template>
             <p v-if="!report.products.length" class="text-sm text-ink-3">Belum ada data</p>
-            <ol v-else class="divide-y divide-line/40 max-h-[28rem] overflow-y-auto">
+            <ol v-else class="divide-y divide-line/40 max-h-[28rem] overflow-y-auto" data-testid="product-list">
               <li v-for="(p, i) in report.products" :key="p.name" class="flex items-center gap-3 py-2 text-sm tabular-nums">
                 <span class="w-7 text-ink-3">{{ i + 1 }}.</span>
                 <span class="flex-1 min-w-0 truncate font-medium">{{ p.name }}</span>
                 <span class="text-ink-2">{{ p.qty }}×</span>
-                <span class="w-28 text-right font-semibold">{{ formatRp(p.total) }}</span>
+                <template v-if="showProfit">
+                  <span class="w-36 text-right text-ink-2">{{ p.has_cost ? `HPP ${formatRp(p.cost ?? 0)}` : 'tanpa HPP' }}<span v-if="p.has_cost && p.uncosted_qty" class="block text-[11px] text-gold-ink">{{ p.uncosted_qty }} porsi tanpa HPP</span></span>
+                  <span class="w-28 text-right font-semibold" :class="(p.profit ?? 0) < 0 && 'text-danger'">{{ p.has_cost ? ((p.profit ?? 0) < 0 ? '-' : '') + formatRp(Math.abs(p.profit ?? 0)) : '—' }}</span>
+                </template>
+                <span v-else class="w-28 text-right font-semibold">{{ formatRp(p.total) }}</span>
               </li>
             </ol>
           </SectionCard>
@@ -142,6 +166,8 @@ function exportCsv() {
               <div class="flex justify-between"><dt>Service charge</dt><dd class="font-medium">{{ formatRp(report.service_charge) }}</dd></div>
               <div class="flex justify-between"><dt>Pajak</dt><dd class="font-medium">{{ formatRp(report.tax) }}</dd></div>
               <div class="flex justify-between border-t border-line/50 pt-2 font-bold"><dt>Penjualan bersih</dt><dd>{{ formatRp(report.net_sales) }}</dd></div>
+              <div class="flex justify-between"><dt>HPP</dt><dd class="font-medium">-{{ formatRp(report.cogs ?? 0) }}</dd></div>
+              <div class="flex justify-between font-bold"><dt>Laba kotor <span class="font-normal text-ink-2">(sebelum pajak & service)</span></dt><dd>{{ formatRp(report.gross_profit ?? 0) }}</dd></div>
               <div class="flex justify-between"><dt>Item terjual</dt><dd class="font-medium">{{ report.item_count }}</dd></div>
               <div class="flex justify-between"><dt>Transaksi dibatalkan</dt><dd class="font-medium">{{ report.void_count }}<template v-if="report.void_total"> ({{ formatRp(report.void_total) }})</template></dd></div>
               <div class="flex justify-between"><dt>Dibuat saat offline</dt><dd class="font-medium">{{ report.offline_count }}</dd></div>

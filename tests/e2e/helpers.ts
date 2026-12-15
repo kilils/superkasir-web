@@ -18,7 +18,7 @@ export function trackErrors(page: Page) {
 }
 
 /** Konteks browser baru = perangkat baru: didaftarkan Owner, lalu staf masuk dengan PIN. */
-export async function newDevice(browser: Browser, opts: { name: string; kind: 'Kasir' | 'Tablet Dapur' | 'TV Dapur'; staff: RegExp; pin: string; context?: BrowserContextOptions }) {
+export async function newDevice(browser: Browser, opts: { name: string; kind: 'Kasir' | 'Tablet Dapur' | 'TV Dapur'; staff: RegExp; pin: string; context?: BrowserContextOptions; branch?: string }) {
   const ctx = await browser.newContext(opts.context ?? { viewport: { width: 1366, height: 820 } })
   const page = await ctx.newPage()
   const errors = trackErrors(page)
@@ -29,6 +29,11 @@ export async function newDevice(browser: Browser, opts: { name: string; kind: 'K
   await page.getByLabel('Nama perangkat').fill(opts.name)
   await page.getByRole('button', { name: new RegExp(`^${opts.kind}`) }).click()
   await page.getByRole('button', { name: 'Daftarkan Perangkat' }).click()
+  if (opts.branch) {
+    // Lebih dari satu cabang: Owner memilih cabang perangkat.
+    await page.getByRole('radiogroup', { name: 'Cabang perangkat' }).getByRole('radio', { name: opts.branch }).click()
+    await page.getByRole('button', { name: 'Daftarkan Perangkat' }).click()
+  }
   await page.waitForURL(/login/, { timeout: 20_000 })
   await page.getByRole('button', { name: opts.staff }).click()
   await enterPin(page, opts.pin)

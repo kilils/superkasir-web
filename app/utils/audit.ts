@@ -2,8 +2,8 @@
 export const AUDIT_GROUPS = {
   ORDER: { label: 'Transaksi', actions: ['ORDER_VOID', 'ORDER_CANCEL'] },
   SHIFT: { label: 'Shift', actions: ['SHIFT_OPEN', 'SHIFT_CLOSE'] },
-  STOCK: { label: 'Stok', actions: ['STOCK'] },
-  MENU: { label: 'Menu & katalog', actions: ['MENU_CREATE', 'MENU_UPDATE', 'MENU_PRICE', 'MENU_DELETE', 'CATALOG'] },
+  STOCK: { label: 'Stok & bahan', actions: ['STOCK', 'INGREDIENT', 'PURCHASE', 'OPNAME'] },
+  MENU: { label: 'Menu & katalog', actions: ['MENU_CREATE', 'MENU_UPDATE', 'MENU_PRICE', 'MENU_DELETE', 'CATALOG', 'RECIPE', 'MENU_COST'] },
   PROMO: { label: 'Promo & voucher', actions: ['PROMO', 'VOUCHER'] },
   ACCESS: { label: 'Pengguna, perangkat & cabang', actions: ['BRANCH', 'STAFF_CREATE', 'STAFF_UPDATE', 'PIN_RESET', 'PIN_CHANGE', 'LOGIN_LOCKED', 'DEVICE_REGISTER', 'DEVICE_UPDATE', 'DEVICE_REVOKE', 'STORE_SETUP'] },
   SETTINGS: { label: 'Pengaturan', actions: ['SETTINGS'] },
@@ -26,8 +26,9 @@ export interface AuditRow {
 
 /** Nama pengaturan untuk rincian perubahan. */
 export const FIELD_LABEL: Record<string, string> = {
-  name: 'Nama toko', address: 'Alamat', phone: 'Telepon', receiptHeader: 'Teks atas struk', receiptFooter: 'Teks bawah struk',
+  name: 'Nama', address: 'Alamat', phone: 'Telepon', receiptHeader: 'Teks atas struk', receiptFooter: 'Teks bawah struk',
   paperWidthMm: 'Lebar kertas', autoPrintReceipt: 'Cetak otomatis', receiptCopies: 'Salinan struk', printKitchenOnSave: 'Cetak tiket dapur',
   serviceEnabled: 'Service charge', servicePercent: 'Service (%)', taxEnabled: 'Pajak', taxPercent: 'Pajak (%)', taxName: 'Nama pajak',
   requireShift: 'Wajib shift', requireCustomerInfo: 'Wajib nama pemesan', defaultChannelId: 'Channel utama', kitchenDisplayEnabled: 'Layar dapur',
+  unit: 'Satuan', pack_name: 'Nama kemasan', pack_size: 'Isi kemasan', low_stock: 'Batas menipis',
 }

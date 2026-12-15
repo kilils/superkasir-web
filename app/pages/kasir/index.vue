@@ -102,7 +102,7 @@ async function logout() {
         <div class="grid gap-3 grid-cols-[repeat(auto-fill,minmax(150px,1fr))] xl:grid-cols-[repeat(auto-fill,minmax(170px,1fr))]">
           <button v-for="p in products" :key="p.id" type="button" :disabled="isSoldOut(p)"
             class="relative text-left card overflow-hidden hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition disabled:opacity-55 disabled:hover:translate-y-0 flex flex-col"
-            :aria-label="`${p.name}, ${formatRp(priceFor(catalog.data, p, channel))}${isSoldOut(p) ? ', habis' : ''}`" @click="tap(p)">
+            :aria-label="`${p.name}, ${formatRp(priceFor(catalog.data, p, channel))}${isSoldOut(p) ? ', habis' : p.portions != null && p.portions <= 0 ? ', bahan habis' : ''}`" @click="tap(p)">
             <div class="h-1.5" :style="{ background: catColor(p) }" />
             <img v-if="p.image_url" :src="p.image_url" alt="" loading="lazy" decoding="async" class="w-full aspect-[4/3] object-cover bg-surface-2"
               @error="($event.target as HTMLImageElement).remove()">
@@ -121,6 +121,9 @@ async function logout() {
               </div>
               <div v-if="p.track_stock && !isSoldOut(p)" class="text-[11px]" :class="p.stock <= p.low_stock_threshold ? 'text-warning font-semibold' : 'text-ink-3'">Stok {{ p.stock }}</div>
               <div v-if="isSoldOut(p)" class="text-xs font-bold text-danger">Habis</div>
+              <!-- Menu dengan resep: sisa porsi dari stok bahan. Tetap bisa dijual (stok bahan sering meleset). -->
+              <div v-else-if="p.portions != null && p.portions <= 0" class="text-[11px] font-bold text-danger" data-testid="no-ingredients">Bahan habis</div>
+              <div v-else-if="p.portions != null && p.portions <= 10" class="text-[11px] font-semibold text-warning">Sisa {{ p.portions }} porsi</div>
             </div>
             <span v-if="inCart(p)" class="absolute top-2.5 right-2 h-6 min-w-6 px-1.5 rounded-full bg-maroon text-white text-xs font-bold grid place-items-center">{{ inCart(p) }}</span>
           </button>

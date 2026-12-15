@@ -16,7 +16,7 @@ Aplikasi ini berdiri sendiri: data **tidak** tersinkron dengan aplikasi Android.
 | 3 | Kelola menu, promo/voucher, stok, pengguna & perangkat, pengaturan, riwayat, laporan, dasbor Owner, struk digital | ✅ selesai |
 | 4A | Printer thermal langsung (Bluetooth/USB/Serial), tiket dapur cetak, riwayat shift, log aktivitas, panduan Netlify | ✅ selesai |
 | 4C | Multi-cabang: menu pusat, harga/stok per cabang, staf & perangkat per cabang | ✅ selesai |
-| 4B | Bahan baku & resep, pembelian, HPP rata-rata tertimbang, laba kotor, stock opname | berikutnya |
+| 4B | Bahan baku & resep, pembelian, HPP rata-rata tertimbang, laba kotor, stock opname | ✅ selesai |
 
 ## Cara kerja login
 
@@ -114,6 +114,26 @@ Toko lama otomatis punya satu cabang **Utama**. Selama hanya ada satu cabang, ta
 - **Laporan, Dasbor, Riwayat, Riwayat Shift**: pilih *Semua cabang* atau satu cabang; laporan menampilkan
   rincian **Per cabang**. Admin cabang hanya melihat cabangnya.
 - Struk mencetak **Cabang X** dan alamat/telepon cabang (bila diisi). Log aktivitas mencatat cabangnya.
+
+## Bahan baku & HPP (Admin)
+
+Menu **Lainnya › Bahan & HPP**. Daftar bahan dan resep diatur **kantor pusat**; stok dan harga rata-rata **per cabang**.
+
+- **Bahan Baku**: nama, **satuan dasar** (gram, ml, pcs) dan kemasan beli opsional (mis. 1 karung = 25.000 g).
+  Satuan tidak bisa diganti setelah bahan dipakai. Tab Riwayat mencatat semua mutasi (beli, terjual, terbuang, opname).
+  Tombol **Ubah**: catat bahan terbuang atau hitung ulang satu bahan.
+- **Pembelian**: catat belanja bahan per cabang, isi dalam kemasan atau satuan dasar. Harga rata-rata dihitung
+  **rata-rata tertimbang** (stok minus dihitung 0). Stok awal juga dicatat sebagai pembelian. Pembelian salah
+  input bisa **dibatalkan** (stok dikurangi, harga rata-rata dihitung balik).
+- **Resep & HPP**: takaran bahan untuk 1 porsi menu dan untuk tiap add-on. Menu tanpa resep (mis. minuman botol)
+  bisa diberi **harga modal manual**. Tabel menampilkan harga, HPP, margin, dan sisa porsi per cabang.
+- **Saat menu terjual** bahan resep (menu + add-on yang dipilih) otomatis dipotong dari stok cabang dan HPP-nya
+  dicatat per baris transaksi. Transaksi dibatalkan = bahan dikembalikan.
+- **Kasir**: menu dengan resep menampilkan *Sisa N porsi* (≤ 10) atau **Bahan habis**, tetapi **tetap bisa dijual**.
+  Bila stok bahan jadi minus, muncul di **Perlu ditinjau**. Kasir tidak bisa melihat harga modal.
+- **Stock Opname**: isi hasil hitung fisik; selisih dan nilainya (harga rata-rata) dicatat ke riwayat.
+- **Laporan**: kartu **HPP** dan **Laba kotor** (penjualan setelah diskon, sebelum pajak & service, dikurangi HPP),
+  margin, laba per menu dan per cabang, serta peringatan menu yang belum punya HPP. Ikut diekspor ke CSV.
 
 ## Mode offline (kasir)
 

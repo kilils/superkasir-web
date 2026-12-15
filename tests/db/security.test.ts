@@ -5,7 +5,9 @@ import { withTx, paidPayload } from './helpers'
 const PUBLIC_TABLES = ['stores', 'staff', 'devices', 'login_attempts', 'categories', 'products', 'channels',
   'product_channel_prices', 'modifier_groups', 'modifier_options', 'product_modifier_groups', 'promos', 'vouchers',
   'shifts', 'orders', 'order_items', 'order_discounts', 'payments', 'stock_movements', 'kitchen_tickets', 'review_items', 'audit_log',
-  'branches', 'staff_branches', 'staff_sessions', 'product_branches']
+  'branches', 'staff_branches', 'staff_sessions', 'product_branches',
+  'ingredients', 'ingredient_branches', 'recipe_items', 'product_costs', 'ingredient_movements', 'purchases', 'purchase_items',
+  'stock_opnames', 'stock_opname_items', 'order_item_costs']
 
 describe('RLS & hak akses', () => {
   it('semua tabel publik memakai RLS', () => withTx(async (db) => {

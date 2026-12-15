@@ -7,19 +7,24 @@ export interface Product {
   image_url: string | null; is_active: boolean; track_stock: boolean; low_stock_threshold: number; sort_order: number
   /** Nilai di cabang kerja: stok, habis, tampil. `price` = harga cabang bila diatur, selain itu harga pusat. */
   stock: number; sold_out: boolean; is_available?: boolean
+  /** Sisa porsi dari stok bahan (menu dengan resep), null = tanpa resep. */
+  portions?: number | null
   /** Harga pusat & harga khusus cabang (null = ikut pusat). */
   base_price?: number; branch_price?: number | null
 }
 
 /** Baris menu per cabang (tabel product_branches). */
-export interface ProductBranch { product_id: string; branch_id: string; price: number | null; is_available: boolean; stock: number; sold_out: boolean }
+export interface ProductBranch {
+  product_id: string; branch_id: string; price: number | null; is_available: boolean; stock: number; sold_out: boolean
+  portions?: number | null
+}
 
 /** Gabungkan menu pusat dengan nilai cabang. */
 export function withBranch<P extends Omit<Product, 'stock' | 'sold_out'>>(p: P, b: ProductBranch | undefined): P & Product {
   const base = Number(p.base_price ?? p.price)
   const bp = b?.price == null ? null : Number(b.price)
   return { ...p, base_price: base, branch_price: bp, price: bp ?? base, stock: b?.stock ?? 0, sold_out: b?.sold_out ?? false,
-    is_available: b?.is_available ?? true } as P & Product
+    is_available: b?.is_available ?? true, portions: b?.portions ?? null } as P & Product
 }
 export interface Channel { id: string; name: string; markup_percent: number; round_to: number; is_active: boolean; sort_order: number }
 export interface ModifierGroup { id: string; name: string; min_select: number; max_select: number; sort_order: number; is_active: boolean }
