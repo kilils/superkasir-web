@@ -26,13 +26,18 @@ async function register() {
   busy.value = true
   const sb = useSupabase()
   try {
+    const sync = useSync()
+    await sync.reload()
+    if (sync.count) throw new Error(`Masih ada ${sync.count} transaksi yang belum terkirim di perangkat ini. Sinkronkan dulu.`)
     const { data, error: e } = await sb.auth.signInWithPassword({ email: f.email.trim(), password: f.password })
     if (e || !data.session) throw new Error('Email atau kata sandi Owner salah')
     const res = await $fetch<{ deviceToken: string; device: DeviceInfo }>('/api/devices/register', {
       method: 'POST', body: { name: f.name, kind: f.kind }, headers: { authorization: `Bearer ${data.session.access_token}` },
     })
     save(res.deviceToken, res.device)
-    await session.logout() // keluar dari sesi email; staf masuk dengan PIN
+    await sb.auth.signOut() // keluar dari sesi email; staf masuk dengan PIN
+    session.staff = null
+    session.store = null
     toast.success(`Perangkat "${res.device.name}" (${res.device.code}) terdaftar`)
     await navigateTo('/login')
   } catch (e) {
@@ -46,7 +51,7 @@ async function register() {
 
 async function unregister() {
   if (!confirm('Lepas perangkat ini? Perlu login email Owner untuk mendaftarkan lagi.')) return
-  await session.logout()
+  try { await session.logout() } catch (e) { toast.error(errorMessage(e)); return }
   forget()
 }
 </script>

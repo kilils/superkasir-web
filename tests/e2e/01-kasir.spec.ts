@@ -1,17 +1,5 @@
-import { test, expect, devices, type Page } from '@playwright/test'
-
-const OWNER = { email: 'owner@example.com', password: 'rahasia123', pin: '2468' }
-
-async function enterPin(page: Page, pin: string) {
-  for (const d of pin) await page.getByRole('button', { name: `Angka ${d}` }).click()
-  await page.getByRole('button', { name: 'Masuk' }).click()
-}
-
-function trackErrors(page: Page) {
-  const errors: string[] = []
-  page.on('pageerror', e => errors.push(String(e)))
-  return errors
-}
+import { test, expect, devices } from '@playwright/test'
+import { OWNER, enterPin, trackErrors } from './helpers'
 
 test.describe.serial('Tahap 1: setup, kasir, bayar, shift', () => {
   test('setup Owner, login PIN, transaksi tunai, laporan shift', async ({ page }) => {

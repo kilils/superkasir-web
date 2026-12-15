@@ -29,12 +29,16 @@ export default defineNuxtConfig({
         { name: 'description', content: 'Aplikasi kasir Ayam Warkop Sofiah' },
         { name: 'robots', content: 'noindex, nofollow' },
       ],
-      link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
+      link: [
+        { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+        { rel: 'manifest', href: '/manifest.webmanifest' },
+      ],
     },
   },
   nitro: {
     routeRules: {
       '/api/**': { headers: { 'cache-control': 'no-store' } },
+      '/sw.js': { headers: { 'cache-control': 'no-cache' } },
     },
   },
   typescript: { strict: true },

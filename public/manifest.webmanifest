@@ -1,0 +1,10 @@
+{
+  "name": "SuperKasir — Ayam Warkop Sofiah",
+  "short_name": "SuperKasir",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFF8F6",
+  "theme_color": "#8B1E1E",
+  "lang": "id",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

@@ -9,11 +9,16 @@ const route = useRoute()
 const session = useSession()
 const toast = useToast()
 const isNew = computed(() => route.query.baru === '1')
+const sync = useSync()
 const detail = ref<OrderDetail | null>(null)
+const local = ref(false)
 const printed = ref(0)
 try {
-  detail.value = await fetchOrderDetail(String(route.params.id))
+  const r = await loadOrderDetail(String(route.params.id))
+  detail.value = r.detail
+  local.value = r.local
 } catch (e) { toast.error(errorMessage(e)) }
+const unsynced = computed(() => sync.ops.some((o) => o.orderId === route.params.id))
 
 const doc = computed(() => (detail.value ? receiptFor(detail.value, printed.value > 0 && !isNew.value) : null))
 
@@ -33,6 +38,9 @@ onMounted(() => { if (isNew.value && session.settings.autoPrintReceipt && detail
           <CheckCircle2 class="h-16 w-16 text-success mx-auto lg:mx-0 mb-2" />
           <h1 class="text-2xl font-bold">Pembayaran Berhasil</h1>
           <p class="text-ink-2">{{ detail.order.number }}</p>
+          <p v-if="unsynced" class="mt-2 inline-flex items-center gap-2 rounded-full bg-gold-100 text-gold-ink px-3 py-1 text-sm font-medium" role="status">
+            Tersimpan di perangkat — dikirim ke server saat tersambung
+          </p>
           <div class="grid grid-cols-2 gap-3 my-6 max-w-md mx-auto lg:mx-0">
             <div class="card p-4"><div class="text-sm text-ink-2">Total</div><div class="text-xl font-bold">{{ formatRp(detail.order.total) }}</div></div>
             <div class="card p-4 bg-success/5 border-success/30"><div class="text-sm text-ink-2">Kembalian</div><div class="text-xl font-bold text-success" data-testid="change">{{ formatRp(detail.order.change_amount) }}</div></div>

@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import type { Role, StoreSettings } from '~/utils/settings'
 import { DEFAULT_SETTINGS } from '~/utils/settings'
+import { kvDel, kvGet, kvSet } from '~/utils/idb'
 
 export interface StaffInfo { id: string; name: string; role: Role; isDefaultPin: boolean }
 export interface StoreInfo { id: string; name: string; address: string; phone: string; timezone: string; settings: Partial<StoreSettings> }
@@ -10,6 +11,8 @@ export const useSession = defineStore('session', {
     staff: null as StaffInfo | null,
     store: null as StoreInfo | null,
     ready: false,
+    /** Profil diambil dari salinan lokal karena offline. */
+    offlineProfile: false,
   }),
   getters: {
     settings: (s): StoreSettings => ({ ...DEFAULT_SETTINGS, ...(s.store?.settings ?? {}) }),
@@ -24,10 +27,23 @@ export const useSession = defineStore('session', {
       this.ready = true
     },
     async loadProfile() {
-      const me = await rpc<{ staff: StaffInfo; store: StoreInfo } | null>('me', {})
+      const sb = useSupabase()
+      const uid = (await sb.auth.getSession()).data.session?.user.id
+      let me: { staff: StaffInfo; store: StoreInfo } | null
+      try {
+        me = await rpc<{ staff: StaffInfo; store: StoreInfo } | null>('me', {})
+        this.offlineProfile = false
+      } catch (e) {
+        // Offline: lanjutkan dengan profil terakhir milik akun yang sama.
+        const cached = isNetworkError(e) ? await kvGet<{ uid: string; me: { staff: StaffInfo; store: StoreInfo } }>('profile') : undefined
+        if (!cached || cached.uid !== uid) throw e
+        me = cached.me
+        this.offlineProfile = true
+      }
       this.staff = me?.staff ?? null
       this.store = me?.store ?? null
-      if (!me) await useSupabase().auth.signOut()
+      if (me && uid && !this.offlineProfile) await kvSet('profile', { uid, me })
+      if (!me) await sb.auth.signOut()
     },
     async loginWithPin(staffId: string, pin: string) {
       const { headers } = useDevice()
@@ -49,6 +65,11 @@ export const useSession = defineStore('session', {
       if (this.staff) this.staff.isDefaultPin = false
     },
     async logout() {
+      const sync = useSync()
+      await sync.reload()
+      if (sync.count) throw new Error(`Masih ada ${sync.count} transaksi yang belum terkirim. Sambungkan internet dan tunggu sinkron selesai sebelum keluar.`)
+      if (!navigator.onLine) throw new Error('Tidak ada koneksi internet. Masuk lagi butuh internet, jadi keluar hanya bisa saat tersambung.')
+      await kvDel('profile')
       await useSupabase().auth.signOut().catch(() => {})
       this.staff = null
       this.store = null

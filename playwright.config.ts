@@ -21,8 +21,10 @@ export default defineConfig({
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
-    // CI: jalankan hasil build; lokal: pakai dev server yang sudah jalan bila ada.
-    command: process.env.CI ? 'node .output/server/index.mjs' : `npx nuxt dev --host 127.0.0.1 --port ${PORT}`,
+    // CI / E2E_PROD: jalankan hasil build (service worker aktif); lokal: dev server.
+    command: process.env.CI || process.env.E2E_PROD
+      ? 'node --env-file-if-exists=.env .output/server/index.mjs'
+      : `npx nuxt dev --host 127.0.0.1 --port ${PORT}`,
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

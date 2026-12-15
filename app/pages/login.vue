@@ -23,7 +23,7 @@ onMounted(async () => {
     if (info.value?.staff.length === 1) selected.value = info.value.staff[0] ?? null
   } catch (e: any) {
     if (e?.statusCode === 401) { forget(); await navigateTo('/perangkat') }
-    else error.value = errorMessage(e)
+    else error.value = isNetworkError(e) ? 'Tidak ada koneksi internet. Masuk perlu internet; setelah masuk, kasir tetap bisa dipakai saat offline.' : errorMessage(e)
   }
 })
 onBeforeUnmount(() => clearInterval(timer))

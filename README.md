@@ -12,8 +12,8 @@ Aplikasi ini berdiri sendiri: data **tidak** tersinkron dengan aplikasi Android.
 | Tahap | Isi | Status |
 |---|---|---|
 | 1 | Skema DB + RLS, Owner & perangkat, login PIN, kasir, pembayaran, shift, struk | ✅ selesai |
-| 2 | Layar dapur realtime, open bill, mode offline kasir | ⏳ berikutnya |
-| 3 | Kelola menu, promo/voucher, stok, laporan, dashboard Owner, struk digital | ⏳ |
+| 2 | Layar dapur realtime (tablet & TV), pesanan terbuka (open bill), mode offline kasir | ✅ selesai |
+| 3 | Kelola menu, promo/voucher, stok, laporan, dashboard Owner, struk digital | ⏳ berikutnya |
 
 ## Cara kerja login
 
@@ -29,6 +29,26 @@ PIN bawaan staf awal (**segera ganti**):
 | Dapur | Dapur | `3333` |
 
 Nomor nota per perangkat: `INV{yyMMdd}-{kode perangkat}-{urut}`, contoh `INV261215-K1-0001`.
+
+## Layar dapur
+
+- **Tablet Dapur** (perangkat jenis *Tablet Dapur* atau peran Dapur): kolom *Baru → Dimasak → Siap Diantar*, centang per item, tab **Menu Habis** (langsung terkunci di kasir). Bunyi notifikasi untuk pesanan baru/dibatalkan.
+- **TV Dapur** (perangkat jenis *TV Dapur*): tampilan saja, teks besar, jam, layar tetap menyala. Ketuk sekali agar suara aktif; tombol ⛶ untuk layar penuh.
+- **Kasir**: banner hijau *Siap diantar* + bunyi saat dapur selesai, tombol *Sudah Diantar*. Menu **Dapur** di kasir menampilkan status semua pesanan.
+- Semua lewat Supabase Realtime; bila sambungan putus, layar memuat ulang otomatis.
+
+## Pesanan terbuka (open bill)
+
+Menu **Pesanan** menampilkan semua pesanan yang disimpan dari semua kasir, lengkap dengan status dapur. Ketuk untuk melanjutkan (tambah item → *Kirim ke dapur* mengirim tiket **TAMBAHAN**), bayar, cetak tagihan, atau batalkan (dapur diberi tahu). Kasir boleh membatalkan pesanan yang belum dibayar; pesanan lunas hanya oleh Admin (Tahap 3).
+
+## Mode offline (kasir)
+
+- Aplikasi disimpan di perangkat (service worker), jadi tetap terbuka walau internet putus — juga setelah dimuat ulang.
+- Menu, pesanan terbuka, profil & shift disimpan di perangkat (IndexedDB).
+- Buka shift, simpan, kirim ke dapur, bayar, dan batal tetap bisa saat offline. Struk dicetak dari salinan di perangkat. Nomor nota per perangkat sehingga tidak bentrok.
+- Transaksi masuk **antrean** dan terkirim berurutan otomatis saat tersambung. Status di navigasi: *Offline · n menunggu*; ketuk untuk melihat/menyinkronkan.
+- Transaksi offline **selalu diterima** server. Konflik (stok minus, kuota voucher, pesanan dibayar dua kali, perubahan pada pesanan yang sudah lunas) dicatat di daftar *Perlu ditinjau* untuk Owner.
+- Yang butuh internet: masuk (PIN), keluar, ringkasan & tutup shift, layar dapur. Keluar ditahan selama masih ada transaksi yang belum terkirim.
 
 ## Pengembangan lokal
 
@@ -53,6 +73,8 @@ npm test                  # unit test (pricing, keranjang, struk)
 npm run test:db           # tes database: RLS, RPC, transaksi (butuh Supabase lokal)
 npm run typecheck
 npm run test:e2e          # Playwright; MENGOSONGKAN database lokal sebelum jalan
+# Tes offline butuh build produksi (service worker):
+npm run build && E2E_PROD=1 npx playwright test   # CI menjalankan ini otomatis
 ```
 
 GitHub Actions (`.github/workflows/ci.yml`) menjalankan semua tes di atas pada setiap push dan pull request.

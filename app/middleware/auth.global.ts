@@ -4,7 +4,11 @@ declare module '#app' {
   interface PageMeta { minRole?: Role; public?: boolean }
 }
 
-export const homeFor = (role: Role | undefined) => (role === 'KITCHEN' ? '/dapur' : '/kasir')
+/** Halaman awal: perangkat dapur/TV atau peran Dapur -> layar dapur, selain itu kasir. */
+export function homeFor(role: Role | undefined) {
+  const kind = useDevice().device.value?.kind
+  return role === 'KITCHEN' || kind === 'KITCHEN' || kind === 'TV' ? '/dapur' : '/kasir'
+}
 
 export default defineNuxtRouteMiddleware(async (to) => {
   if (to.meta.public) return

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { LogOut, Monitor, KeyRound, ChefHat, BarChart3, Settings, Users, Tag, Package, History, ClipboardList } from 'lucide-vue-next'
+import { LogOut, Monitor, KeyRound, BarChart3, Settings, Users, Tag, Package, History, } from 'lucide-vue-next'
 import { ROLE_LABEL } from '~/utils/settings'
 useHead({ title: 'Lainnya — SuperKasir' })
 
@@ -8,8 +8,6 @@ const cart = useCart()
 const { device } = useDevice()
 const showPin = ref(false)
 const soon = [
-  { icon: ClipboardList, label: 'Pesanan Terbuka', phase: 2 },
-  { icon: ChefHat, label: 'Layar Dapur', phase: 2 },
   { icon: History, label: 'Riwayat Transaksi', phase: 3 },
   { icon: Package, label: 'Kelola Menu & Stok', phase: 3 },
   { icon: Tag, label: 'Promo & Voucher', phase: 3 },
@@ -18,7 +16,7 @@ const soon = [
   { icon: Settings, label: 'Pengaturan', phase: 3 },
 ]
 async function logout() {
-  await session.logout()
+  try { await session.logout() } catch (e) { useToast().error(errorMessage(e)); return }
   cart.clear()
   await navigateTo('/login')
 }

@@ -20,11 +20,17 @@ const confirmClose = ref(false)
 const showOpen = ref(false)
 const busy = ref(false)
 
+const sync = useSync()
+const offline = ref(false)
 async function refresh() {
+  offline.value = false
   try {
     await shift.load()
     summary.value = shift.current ? await shift.summary() : null
-  } catch (e) { toast.error(errorMessage(e)) }
+  } catch (e) {
+    if (isNetworkError(e) || (shift.current && sync.ops.some((o) => o.kind === 'open_shift'))) offline.value = true
+    else toast.error(errorMessage(e))
+  }
 }
 await refresh()
 
@@ -70,6 +76,16 @@ async function close() {
           </div>
         </div>
         <ReceiptView :doc="report" :paper-width-mm="session.settings.paperWidthMm" printable />
+      </div>
+
+      <div v-else-if="offline && shift.current" class="card p-6 max-w-lg space-y-2" role="status">
+        <p class="text-lg font-semibold">Shift aktif sejak {{ receiptDateTime(shift.current.opened_at, session.timezone) }}</p>
+        <p class="text-ink-2">Modal awal {{ formatRp(shift.current.opening_cash) }} · {{ shift.current.staff_name }}</p>
+        <p class="rounded-xl bg-gold-100 text-gold-ink text-sm p-3">
+          Sedang offline. Ringkasan dan tutup shift perlu internet<template v-if="sync.count">; {{ sync.count }} transaksi menunggu dikirim</template>.
+          Transaksi tetap bisa dilakukan seperti biasa.
+        </p>
+        <button class="btn-outline" @click="refresh">Coba lagi</button>
       </div>
 
       <div v-else-if="!summary" class="card p-8 text-center max-w-md">

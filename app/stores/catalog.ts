@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import type { CatalogData, Category, Channel, GroupWithOptions, ModifierOption, Product } from '#shared/catalog'
 import type { PromoRule, VoucherRule } from '#shared/pricing'
+import { kvGet, kvSet } from '~/utils/idb'
 
 interface PromoRow {
   id: string; name: string; type: PromoRule['type']; scope: PromoRule['scope']; value: number; special_price: number | null
@@ -20,6 +21,9 @@ export const useCatalog = defineStore('catalog', {
   state: () => ({
     data: { categories: [], products: [], channels: [], channelPrices: {}, groups: [], productGroups: {} } as CatalogData,
     promos: [] as PromoRow[],
+    vouchers: [] as VoucherRow[],
+    /** Data dari salinan lokal (mode offline). */
+    fromCache: false,
     loaded: false,
     loading: false,
   }),
@@ -45,9 +49,8 @@ export const useCatalog = defineStore('catalog', {
       const sb = useSupabase()
       this.loading = true
       try {
-        const q = <T>(p: PromiseLike<{ data: T | null; error: { message: string } | null }>) =>
-          Promise.resolve(p).then((r) => { if (r.error) throw new Error(r.error.message); return r.data as T })
-        const [categories, products, channels, prices, groups, options, links, promos] = await Promise.all([
+        const q = sbQuery
+        const [categories, products, channels, prices, groups, options, links, promos, vouchers] = await Promise.all([
           q<Category[]>(sb.from('categories').select('id, name, sort_order, color, is_active').order('sort_order')),
           q<Product[]>(sb.from('products').select('id, category_id, name, description, price, sku, badge, image_url, is_active, track_stock, stock, low_stock_threshold, sort_order, sold_out').order('sort_order')),
           q<Channel[]>(sb.from('channels').select('id, name, markup_percent, round_to, is_active, sort_order').order('sort_order')),
@@ -56,6 +59,7 @@ export const useCatalog = defineStore('catalog', {
           q<ModifierOption[]>(sb.from('modifier_options').select('id, group_id, name, price, sort_order, is_active').order('sort_order')),
           q<{ product_id: string; group_id: string; sort_order: number }[]>(sb.from('product_modifier_groups').select('product_id, group_id, sort_order').order('sort_order')),
           q<PromoRow[]>(sb.from('promos').select('*')),
+          q<VoucherRow[]>(sb.from('vouchers').select('*')),
         ])
         const productGroups: Record<string, string[]> = {}
         for (const l of links) (productGroups[l.product_id] ??= []).push(l.group_id)
@@ -68,15 +72,29 @@ export const useCatalog = defineStore('catalog', {
           productGroups,
         }
         this.promos = promos
+        this.vouchers = vouchers
         this.loaded = true
+        this.fromCache = false
+        await kvSet('catalog', { data: this.data, promos, vouchers, savedAt: new Date().toISOString() })
+      } catch (e) {
+        // Offline: pakai salinan katalog terakhir di perangkat ini.
+        const cached = isNetworkError(e) ? await kvGet<{ data: CatalogData; promos: PromoRow[]; vouchers: VoucherRow[] }>('catalog') : undefined
+        if (!cached) throw e
+        Object.assign(this, { data: cached.data, promos: cached.promos, vouchers: cached.vouchers, loaded: true, fromCache: true })
       } finally {
         this.loading = false
       }
     },
     /** Cari voucher berdasarkan kode (tidak peka huruf besar/kecil). */
     async findVoucher(code: string): Promise<VoucherRule | null> {
-      const { data, error } = await useSupabase().from('vouchers').select('*').eq('code', code.trim().toUpperCase()).maybeSingle<VoucherRow>()
-      if (error) throw new Error(error.message)
+      const want = code.trim().toUpperCase()
+      let data: VoucherRow | null
+      try {
+        data = await sbQuery<VoucherRow | null>(useSupabase().from('vouchers').select('*').eq('code', want).maybeSingle<VoucherRow>())
+      } catch (e) {
+        if (!isNetworkError(e)) throw e
+        data = this.vouchers.find((v) => v.code === want) ?? null
+      }
       if (!data) return null
       return {
         id: data.id, code: data.code, name: data.name, type: data.type, value: num(data.value), minPurchase: num(data.min_purchase),
@@ -86,3 +104,17 @@ export const useCatalog = defineStore('catalog', {
     },
   },
 })
+
+let productChannel: import('@supabase/supabase-js').RealtimeChannel | null = null
+/** Menu habis/stok dari dapur langsung terlihat di kasir. */
+export function watchCatalogProducts() {
+  if (productChannel) return
+  const store = useCatalog()
+  productChannel = useSupabase().channel('products')
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'products' }, (payload) => {
+      const row = payload.new as Record<string, unknown>
+      const p = store.data.products.find((x) => x.id === row.id)
+      if (p) Object.assign(p, { sold_out: row.sold_out, stock: row.stock, is_active: row.is_active, price: Number(row.price), name: row.name })
+    })
+    .subscribe()
+}

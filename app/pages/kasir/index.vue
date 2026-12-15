@@ -61,7 +61,8 @@ function onRemove() {
 }
 async function logout() {
   if (!confirm('Keluar dari akun ini?')) return
-  await session.logout()
+  try { await session.logout() } catch (e) { useToast().error(errorMessage(e)); return }
+  useCart().clear()
   await navigateTo('/login')
 }
 </script>

@@ -1,3 +1,4 @@
+import { receiptGet } from '~/utils/idb'
 import { buildReceipt, type ReceiptItem, type ReceiptOrder } from '#shared/receipt'
 
 export interface OrderDetail {
@@ -9,13 +10,9 @@ export interface OrderDetail {
 
 export async function fetchOrderDetail(id: string): Promise<OrderDetail> {
   const sb = useSupabase()
-  const one = async <T>(q: PromiseLike<{ data: T | null; error: { message: string } | null }>) => {
-    const r = await q
-    if (r.error) throw new Error(r.error.message)
-    return r.data as T
-  }
+  const one = sbQuery
   const [order, items, discounts, payments] = await Promise.all([
-    one<OrderDetail['order']>(sb.from('orders').select('*').eq('id', id).single()),
+    one<OrderDetail['order']>(sb.from('orders').select('*').eq('id', id).single<OrderDetail['order']>()),
     one<ReceiptItem[]>(sb.from('order_items').select('*').eq('order_id', id).order('sort_order')),
     one<OrderDetail['discounts']>(sb.from('order_discounts').select('source, name, amount').eq('order_id', id)),
     one<OrderDetail['payments']>(sb.from('payments').select('method, amount, reference').eq('order_id', id)),
@@ -31,4 +28,15 @@ export function receiptFor(d: OrderDetail, reprint = false) {
     receiptHeader: s.receiptHeader, receiptFooter: s.receiptFooter, servicePercent: s.servicePercent,
     taxName: s.taxName, taxPercent: s.taxPercent, paperWidthMm: s.paperWidthMm,
   }, { reprint, timeZone: session.timezone })
+}
+
+/** Detail pesanan dari server; bila offline/belum terkirim, dari salinan di perangkat. */
+export async function loadOrderDetail(id: string): Promise<{ detail: OrderDetail; local: boolean }> {
+  try {
+    return { detail: await fetchOrderDetail(id), local: false }
+  } catch (e) {
+    const local = await receiptGet<OrderDetail>(id)
+    if (local) return { detail: local, local: true }
+    throw e
+  }
 }
