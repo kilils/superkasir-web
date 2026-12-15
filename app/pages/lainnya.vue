@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { LogOut, Monitor, KeyRound, BarChart3, Settings, Users, BadgePercent, Ticket, Package, History, LayoutDashboard,
-  UtensilsCrossed, Tags, ListPlus, Store, MonitorSmartphone } from 'lucide-vue-next'
+  UtensilsCrossed, Tags, ListPlus, Store, MonitorSmartphone, Printer, Clock, ScrollText } from 'lucide-vue-next'
 import { ROLE_LABEL, type Role } from '~/utils/settings'
 useHead({ title: 'Lainnya — SuperKasir' })
 
 const session = useSession()
 const cart = useCart()
 const { device } = useDevice()
+const printer = usePrinter()
+const printerLabel = computed(() => (printer.direct ? `${printer.config.name || 'Printer'} · ${printer.status === 'ready' ? 'tersambung' : 'belum tersambung'}` : 'Cetak lewat browser'))
 const showPin = ref(false)
 interface Tile { to: string; icon: unknown; label: string; hint: string; min: Role }
 const groups: { title: string; tiles: Tile[] }[] = [
@@ -14,6 +16,7 @@ const groups: { title: string; tiles: Tile[] }[] = [
     { to: '/dasbor', icon: LayoutDashboard, label: 'Dasbor', hint: 'Pantau toko & perlu ditinjau', min: 'ADMIN' },
     { to: '/laporan', icon: BarChart3, label: 'Laporan', hint: 'Penjualan per hari, jam, menu', min: 'ADMIN' },
     { to: '/riwayat', icon: History, label: 'Riwayat Transaksi', hint: 'Cetak ulang, struk digital', min: 'CASHIER' },
+    { to: '/riwayat-shift', icon: Clock, label: 'Riwayat Shift', hint: 'Rekap kas & selisih', min: 'ADMIN' },
   ] },
   { title: 'Kelola', tiles: [
     { to: '/kelola/menu', icon: UtensilsCrossed, label: 'Menu', hint: 'Daftar menu, harga, foto', min: 'ADMIN' },
@@ -28,6 +31,7 @@ const groups: { title: string; tiles: Tile[] }[] = [
     { to: '/kelola/pengguna', icon: Users, label: 'Pengguna', hint: 'Akun & PIN staf', min: 'OWNER' },
     { to: '/kelola/perangkat', icon: MonitorSmartphone, label: 'Perangkat', hint: 'Perangkat terdaftar', min: 'OWNER' },
     { to: '/pengaturan', icon: Settings, label: 'Pengaturan', hint: 'Toko, struk, pajak, QRIS', min: 'ADMIN' },
+    { to: '/log-aktivitas', icon: ScrollText, label: 'Log Aktivitas', hint: 'Siapa mengubah apa', min: 'OWNER' },
   ] },
 ]
 const visible = computed(() => groups.map((g) => ({ ...g, tiles: g.tiles.filter((t) => session.can(t.min)) })).filter((g) => g.tiles.length))
@@ -62,6 +66,10 @@ async function logout() {
         <NuxtLink to="/perangkat" class="flex items-center gap-3 p-4 hover:bg-maroon-50">
           <Monitor class="h-5 w-5 text-maroon" /><span class="flex-1 font-medium">Perangkat ini</span>
           <span class="text-sm text-ink-2">{{ device?.name }} · {{ device?.code }}</span>
+        </NuxtLink>
+        <NuxtLink v-if="session.can('CASHIER')" to="/printer" class="flex items-center gap-3 p-4 hover:bg-maroon-50">
+          <Printer class="h-5 w-5 text-maroon" /><span class="flex-1 font-medium">Printer</span>
+          <span class="text-sm text-ink-2" data-testid="printer-status">{{ printerLabel }}</span>
         </NuxtLink>
       </section>
 

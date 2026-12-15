@@ -1,0 +1,33 @@
+/** Kelompok aksi di Log Aktivitas. */
+export const AUDIT_GROUPS = {
+  ORDER: { label: 'Transaksi', actions: ['ORDER_VOID', 'ORDER_CANCEL'] },
+  SHIFT: { label: 'Shift', actions: ['SHIFT_OPEN', 'SHIFT_CLOSE'] },
+  STOCK: { label: 'Stok', actions: ['STOCK'] },
+  MENU: { label: 'Menu & katalog', actions: ['MENU_CREATE', 'MENU_UPDATE', 'MENU_PRICE', 'MENU_DELETE', 'CATALOG'] },
+  PROMO: { label: 'Promo & voucher', actions: ['PROMO', 'VOUCHER'] },
+  ACCESS: { label: 'Pengguna & perangkat', actions: ['STAFF_CREATE', 'STAFF_UPDATE', 'PIN_RESET', 'PIN_CHANGE', 'LOGIN_LOCKED', 'DEVICE_REGISTER', 'DEVICE_UPDATE', 'DEVICE_REVOKE', 'STORE_SETUP'] },
+  SETTINGS: { label: 'Pengaturan', actions: ['SETTINGS'] },
+  REVIEW: { label: 'Tinjauan', actions: ['REVIEW_RESOLVE'] },
+} as const
+export type AuditGroup = keyof typeof AUDIT_GROUPS
+
+export function auditGroup(action: string): AuditGroup {
+  for (const [k, g] of Object.entries(AUDIT_GROUPS)) if ((g.actions as readonly string[]).includes(action)) return k as AuditGroup
+  return 'SETTINGS'
+}
+
+/** Aksi yang perlu perhatian lebih (ditandai merah). */
+export const AUDIT_SENSITIVE = new Set(['ORDER_VOID', 'MENU_PRICE', 'MENU_DELETE', 'PIN_RESET', 'LOGIN_LOCKED', 'DEVICE_REVOKE', 'DEVICE_REGISTER'])
+
+export interface AuditRow {
+  id: number; at: string; staff_name: string; staff_role: string; device_id: string | null; action: string; summary: string
+  details: Record<string, unknown>
+}
+
+/** Nama pengaturan untuk rincian perubahan. */
+export const FIELD_LABEL: Record<string, string> = {
+  name: 'Nama toko', address: 'Alamat', phone: 'Telepon', receiptHeader: 'Teks atas struk', receiptFooter: 'Teks bawah struk',
+  paperWidthMm: 'Lebar kertas', autoPrintReceipt: 'Cetak otomatis', receiptCopies: 'Salinan struk', printKitchenOnSave: 'Cetak tiket dapur',
+  serviceEnabled: 'Service charge', servicePercent: 'Service (%)', taxEnabled: 'Pajak', taxPercent: 'Pajak (%)', taxName: 'Nama pajak',
+  requireShift: 'Wajib shift', requireCustomerInfo: 'Wajib nama pemesan', defaultChannelId: 'Channel utama', kitchenDisplayEnabled: 'Layar dapur',
+}

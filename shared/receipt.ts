@@ -155,3 +155,46 @@ export function buildShiftReport(d: ShiftReportData, timeZone?: string) {
   if (d.note) doc.text(`Catatan: ${d.note}`)
   return doc
 }
+
+export interface KitchenTicketData {
+  paperWidthMm: number; number: string | null; channelName: string; customerName: string; tableNo: string; cashierName: string
+  isAddition: boolean; note: string; at: string
+  items: { name: string; qty: number; modifiers: string[]; note: string }[]
+}
+
+/** Tiket dapur cetak (bila dapur memakai printer, bukan layar) — sama dengan kitchenTicket di Android. */
+export function buildKitchenTicket(d: KitchenTicketData, timeZone?: string) {
+  const doc = new ReceiptDoc(d.paperWidthMm >= 80 ? 48 : 32)
+  doc.center(d.isAddition ? 'TAMBAHAN PESANAN' : 'TIKET DAPUR', { bold: true, big: true })
+  doc.separator()
+  if (d.tableNo) doc.center(`MEJA ${d.tableNo}`, { bold: true, big: true })
+  if (d.customerName) doc.center(`Pemesan: ${d.customerName}`, { bold: true })
+  doc.row(d.number ?? '-', receiptDateTime(d.at, timeZone))
+  doc.row(d.channelName, `Kasir: ${d.cashierName}`)
+  doc.separator()
+  for (const i of d.items) {
+    doc.text(`${i.qty} x ${i.name}`, { bold: true })
+    for (const mod of i.modifiers) doc.text(`    + ${mod}`)
+    if (i.note) doc.text(`    * ${i.note}`, { bold: true })
+  }
+  if (d.note) { doc.separator(); doc.text(`Catatan: ${d.note}`, { bold: true }) }
+  doc.separator()
+  return doc
+}
+
+/** Halaman tes printer. */
+export function buildTestPage(storeName: string, paperWidthMm: number, printerName: string) {
+  const doc = new ReceiptDoc(paperWidthMm >= 80 ? 48 : 32)
+  doc.center(storeName, { bold: true })
+  doc.center('TES PRINTER', { bold: true, big: true })
+  doc.center(`Kertas ${paperWidthMm >= 80 ? 80 : 58}mm - ${doc.cols} karakter`)
+  if (printerName) doc.center(printerName)
+  doc.separator()
+  doc.text('1234567890'.repeat(5).slice(0, doc.cols))
+  doc.row('Kiri', 'Kanan')
+  doc.row('Paket Komplit Pedas BBQ Mozzarella', '28.000')
+  doc.text('Teks tebal', { bold: true })
+  doc.separator('=')
+  doc.center('Printer siap digunakan!')
+  return doc
+}

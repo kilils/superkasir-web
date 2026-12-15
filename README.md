@@ -14,6 +14,9 @@ Aplikasi ini berdiri sendiri: data **tidak** tersinkron dengan aplikasi Android.
 | 1 | Skema DB + RLS, Owner & perangkat, login PIN, kasir, pembayaran, shift, struk | ✅ selesai |
 | 2 | Layar dapur realtime (tablet & TV), pesanan terbuka (open bill), mode offline kasir | ✅ selesai |
 | 3 | Kelola menu, promo/voucher, stok, pengguna & perangkat, pengaturan, riwayat, laporan, dasbor Owner, struk digital | ✅ selesai |
+| 4A | Printer thermal langsung (Bluetooth/USB/Serial), tiket dapur cetak, riwayat shift, log aktivitas, panduan Netlify | ✅ selesai |
+| 4B | Bahan baku & resep, pembelian, HPP rata-rata tertimbang, laba kotor, stock opname | berikutnya |
+| 4C | Multi-cabang: menu pusat, harga/stok per cabang, staf & perangkat per cabang | berikutnya |
 
 ## Cara kerja login
 
@@ -60,6 +63,36 @@ Semua ada di **Lainnya**. Ubin yang tampil mengikuti peran.
 **Struk digital:** setelah bayar, struk menampilkan **QR** dan tombol *Bagikan / WhatsApp / Salin link*. Link `/r/<token>` bisa dibuka pelanggan tanpa login selama **7 hari**, lalu kedaluwarsa. Tautan tidak memuat data pribadi selain isi struk.
 
 **Foto menu** disimpan di Supabase Storage (bucket publik `media`, dibuat oleh migrasi), diperkecil otomatis ke 640 px WebP. Logo & QRIS disimpan di pengaturan toko.
+
+## Printer thermal (cetak langsung)
+
+Buka **Lainnya › Printer**. Pengaturan printer disimpan **per perangkat**.
+
+| Sambungan | Untuk | Browser |
+|---|---|---|
+| Lewat browser | Printer apa saja yang terpasang di sistem (dialog cetak) | semua |
+| Bluetooth (BLE) | Printer thermal Bluetooth Low Energy | Chrome/Edge di Android, Windows, macOS, ChromeOS |
+| USB | Printer thermal USB (ESC/POS) | Chrome/Edge di PC dan Android (USB OTG) |
+| Serial / Bluetooth klasik | Printer USB-serial atau Bluetooth klasik yang sudah di-pair di Windows (port COM) | Chrome/Edge di PC |
+
+- Cetak langsung butuh **HTTPS** (Netlify sudah HTTPS) atau `localhost`.
+- **iPhone/iPad tidak didukung** untuk cetak langsung (Safari tidak punya Web Bluetooth/USB). Pakai *Lewat browser*.
+- **Windows + USB:** bila printer tidak muncul atau gagal dibuka, driver printer menguasai port. Pakai *Serial* bila printer muncul sebagai port COM, atau ganti driver ke WinUSB dengan [Zadig](https://zadig.akeo.ie/).
+- USB dan Serial tersambung ulang otomatis saat aplikasi dibuka. Bluetooth kadang perlu ketuk **Sambungkan** lagi setelah browser ditutup (chip printer di struk menunjukkannya).
+- Opsi: potong kertas otomatis, buka laci uang (hanya untuk transaksi tunai), logo di struk, QR struk digital, **jumlah salinan struk** (1–3, di Pengaturan).
+- **Cetak tiket dapur** (Pengaturan): saat *Simpan / Kirim ke dapur*, tiket dapur dicetak di printer kasir. Bisa dipakai tanpa layar dapur.
+- Lebar kertas 58 mm (384 titik) atau 80 mm (576 titik) mengikuti Pengaturan › Lebar kertas.
+
+## Riwayat shift (Admin)
+
+**Lainnya › Riwayat Shift**: semua shift per rentang tanggal — perangkat, kasir, jumlah transaksi, penjualan, kas seharusnya, kas dihitung, **selisih** (merah bila kurang). Ketuk baris untuk detail dan **cetak ulang laporan tutup shift**.
+
+## Log aktivitas (Owner)
+
+**Lainnya › Log Aktivitas** mencatat aksi penting otomatis, lengkap dengan staf, perangkat, dan waktu:
+pembatalan transaksi, buka/tutup shift (dengan selisih kas), restock/koreksi/terbuang, perubahan harga & menu, promo/voucher, katalog,
+pengguna (tambah, ubah peran, reset/ganti PIN, nonaktif), perangkat (daftar, cabut), pengaturan toko, login terkunci, dan tinjauan.
+Perubahan menampilkan nilai *lama → baru*. Log **tidak bisa diubah atau dihapus** siapa pun (dijaga database), dan hanya Owner yang bisa membacanya.
 
 ## Mode offline (kasir)
 
@@ -118,24 +151,34 @@ SUPABASE_PROJECT_REF=<REF> SUPABASE_ACCESS_TOKEN=<TOKEN> npm run db:migrate:remo
 
 Di dasbor Supabase › **Authentication › Sign In / Providers**, matikan **Allow new users to sign up**. Akun dibuat hanya oleh server aplikasi.
 
-### 2. Netlify
+### 2. Netlify (langkah demi langkah)
 
-Hubungkan repo ini ke Netlify. Build sudah diatur di `netlify.toml`. Isi **Site configuration › Environment variables**:
+Siapkan dulu dari dasbor Supabase › **Project Settings › API Keys**: *Publishable key* dan *Secret key*.
 
-| Variabel | Isi | Rahasia? |
-|---|---|---|
-| `NUXT_PUBLIC_SUPABASE_URL` | `https://<REF>.supabase.co` | tidak |
-| `NUXT_PUBLIC_SUPABASE_KEY` | Publishable key (`sb_publishable_…`) | tidak |
-| `NUXT_SUPABASE_SECRET_KEY` | Secret key (`sb_secret_…`) | **ya** — jangan pernah di-commit |
-| `NUXT_SETUP_CODE` | Kode bebas yang harus diisi saat membuat akun Owner | disarankan |
+1. Masuk ke [app.netlify.com](https://app.netlify.com) › **Add new project** (atau *Add new site*) › **Import an existing project**.
+2. Pilih **GitHub**, izinkan Netlify membaca akun GitHub Anda, lalu pilih repo **kilils/superkasir-web**.
+   Bila repo tidak muncul: klik *Configure the Netlify app on GitHub* dan beri akses ke repo ini.
+3. Halaman build: **jangan ubah apa-apa**. Branch `main`; *Build command* `npm run build` dan *Publish directory* `dist` dibaca otomatis dari `netlify.toml`.
+4. Di bagian **Environment variables** (*Add environment variables*), isi:
 
-`NUXT_SETUP_CODE` mencegah orang lain membuat akun Owner lebih dulu sebelum Anda. Setelah akun Owner dibuat, halaman setup tertutup dengan sendirinya.
+   | Variabel | Isi | Rahasia? |
+   |---|---|---|
+   | `NUXT_PUBLIC_SUPABASE_URL` | `https://<REF>.supabase.co` | tidak |
+   | `NUXT_PUBLIC_SUPABASE_KEY` | Publishable key (`sb_publishable_…`) | tidak |
+   | `NUXT_SUPABASE_SECRET_KEY` | Secret key (`sb_secret_…`) — centang **Contains secret values** | **ya**, jangan pernah di-commit |
+   | `NUXT_SETUP_CODE` | Kode bebas, mis. 8+ huruf/angka acak. Diminta saat membuat akun Owner | disarankan |
+
+   `NUXT_SETUP_CODE` mencegah orang lain membuat akun Owner lebih dulu. Setelah akun Owner dibuat, halaman setup tertutup dengan sendirinya.
+5. Klik **Deploy**. Tunggu ±2–3 menit sampai status *Published*. Alamatnya seperti `https://<nama-acak>.netlify.app`.
+6. (Opsional) **Site configuration › Change site name** untuk alamat yang lebih mudah, mis. `superkasir-sofiah.netlify.app`. Domain sendiri: **Domain management › Add a domain**.
+7. Setiap push ke `main` otomatis membuat deploy baru. Bila mengubah env var, jalankan **Deploys › Trigger deploy › Deploy site**.
 
 ### 3. Pertama kali dipakai
 
 1. Buka situs → **Mulai setup** → isi data toko, email & kata sandi Owner, PIN Owner.
 2. Perangkat ini otomatis terdaftar sebagai `K1`.
 3. Masuk sebagai Kasir (PIN `1111`) dan Dapur (PIN `3333`), lalu ganti PIN masing-masing di **Lainnya › Ganti PIN**.
+4. Di PC/HP kasir: **Lainnya › Printer** › pilih sambungan › **Sambungkan printer** › **Tes cetak**.
 
 ## Struktur
 

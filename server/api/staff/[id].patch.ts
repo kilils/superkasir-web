@@ -1,6 +1,6 @@
 /** Owner mengubah pengguna: nama, peran, aktif/nonaktif, atau atur ulang PIN. */
 export default defineEventHandler(async (event) => {
-  const { staff: me, db } = await requireStaffSession(event, 'OWNER')
+  const { staff: me, db, device } = await requireStaffSession(event, 'OWNER')
   const id = getRouterParam(event, 'id') ?? ''
   if (!/^[0-9a-f-]{36}$/i.test(id)) throw createError({ statusCode: 400, statusMessage: 'Pengguna tidak valid' })
   const { data: target, error } = await db.from('staff')
@@ -40,5 +40,18 @@ export default defineEventHandler(async (event) => {
   // Peran berubah, dinonaktifkan, atau PIN diatur ulang: sesi lama di semua perangkat dicabut.
   if (patch.role || patch.is_active === false || patch.pin_hash) await revokeStaffSessions(target.id, target.auth_user_id)
   if (patch.pin_hash) await db.from('login_attempts').delete().eq('staff_id', target.id)
+  const changes: string[] = []
+  if (patch.name && patch.name !== target.name) changes.push(`nama ${target.name} → ${patch.name}`)
+  if (patch.role) changes.push(`peran ${ROLE_ID[target.role]} → ${ROLE_ID[patch.role as string]}`)
+  if (patch.is_active !== undefined) changes.push(patch.is_active ? 'diaktifkan' : 'dinonaktifkan')
+  const who = (patch.name as string) ?? target.name
+  if (changes.length) {
+    await audit(db, { storeId: me.store_id, actor: me, deviceId: device.id, action: 'STAFF_UPDATE',
+      summary: `Pengguna ${who}: ${changes.join(', ')}`, details: { staff_id: target.id, changes } })
+  }
+  if (patch.pin_hash) {
+    await audit(db, { storeId: me.store_id, actor: me, deviceId: device.id, action: 'PIN_RESET',
+      summary: `PIN ${who} diatur ulang oleh Owner`, details: { staff_id: target.id } })
+  }
   return data
 })

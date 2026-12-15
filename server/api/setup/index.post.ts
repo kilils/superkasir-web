@@ -56,5 +56,7 @@ export default defineEventHandler(async (event) => {
   if (e4) dbError(e4, 'Gagal membuat staf bawaan')
 
   const { token, device } = await registerDevice(storeId, deviceName, 'POS', owner.id)
+  await audit(db, { storeId, actor: { id: owner.id, name: ownerName, role: 'OWNER' }, deviceId: device.id, action: 'STORE_SETUP',
+    summary: `Toko dibuat: ${storeName}. Perangkat pertama ${device.name} (${device.code})` })
   return { deviceToken: token, device }
 })

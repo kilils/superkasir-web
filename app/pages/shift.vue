@@ -46,7 +46,8 @@ const report = computed(() => {
   }, session.timezone)
 })
 
-function printAgain() { window.print() }
+const { out } = usePrint()
+function printAgain() { if (report.value) void out({ doc: report.value, label: 'Laporan shift', browser: () => window.print() }) }
 
 async function close() {
   busy.value = true
@@ -55,7 +56,7 @@ async function close() {
     confirmClose.value = false
     summary.value = null
     toast.success('Shift ditutup')
-    nextTick(() => window.print())
+    nextTick(printAgain)
   } catch (e) { toast.error(errorMessage(e)) } finally { busy.value = false }
 }
 </script>

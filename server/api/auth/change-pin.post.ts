@@ -21,5 +21,6 @@ export default defineEventHandler(async (event) => {
   const { error: e3 } = await db.from('staff')
     .update({ pin_hash: await hashPin(newPin), is_default_pin: false }).eq('id', staff.id)
   if (e3) dbError(e3)
+  await audit(db, { storeId: staff.store_id, actor: staff, deviceId: device.id, action: 'PIN_CHANGE', summary: `${staff.name} mengganti PIN sendiri` })
   return { ok: true }
 })

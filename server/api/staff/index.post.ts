@@ -1,6 +1,6 @@
 /** Owner menambah pengguna baru (Admin, Kasir, Dapur). PIN di-hash di server. */
 export default defineEventHandler(async (event) => {
-  const { staff: me, db } = await requireStaffSession(event, 'OWNER')
+  const { staff: me, db, device } = await requireStaffSession(event, 'OWNER')
   const body = await readBody<Record<string, unknown>>(event)
   const name = cleanName(body?.name, 40, 'Nama')
   const role = parseRole(body?.role)
@@ -15,5 +15,7 @@ export default defineEventHandler(async (event) => {
     is_default_pin: true, sort_order: (last?.sort_order ?? 0) + 1,
   }).select('id, name, role, is_active, is_default_pin, sort_order').single()
   if (error) dbError(error, 'Gagal menambah pengguna')
+  await audit(db, { storeId: me.store_id, actor: me, deviceId: device.id, action: 'STAFF_CREATE',
+    summary: `Pengguna baru: ${name} (${ROLE_ID[role]})`, details: { staff_id: data.id, role } })
   return data
 })

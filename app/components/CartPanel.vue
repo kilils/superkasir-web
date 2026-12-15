@@ -133,7 +133,7 @@ function clearCart() {
       </dl>
       <div class="grid grid-cols-2 gap-2 pt-1">
         <button class="btn-outline" :disabled="busy" @click="save"><Save class="h-4 w-4" /> Simpan</button>
-        <button v-if="s.kitchenDisplayEnabled" class="btn-outline" :disabled="busy || !pending" @click="send"><ChefHat class="h-4 w-4" /> Kirim ke dapur</button>
+        <button v-if="actions.kitchenAny()" class="btn-outline" :disabled="busy || !pending" @click="send"><ChefHat class="h-4 w-4" /> Kirim ke dapur</button>
         <button class="btn-primary h-13 text-base col-span-2" :disabled="busy" @click="pay">Bayar {{ formatRp(r.total) }}</button>
       </div>
     </footer>

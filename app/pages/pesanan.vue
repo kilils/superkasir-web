@@ -77,8 +77,9 @@ function printBill(o: OpenOrder) {
       receiptFooter: s.receiptFooter, servicePercent: s.servicePercent, taxName: s.taxName, taxPercent: s.taxPercent, paperWidthMm: s.paperWidthMm },
     { timeZone: session.timezone },
   )
-  nextTick(() => window.print())
+  void print.out({ doc: billDoc.value, withLogo: true, label: 'Tagihan', browser: () => nextTick(() => window.print()) })
 }
+const print = usePrint()
 </script>
 
 <template>

@@ -49,8 +49,14 @@ async function save() {
   s.taxName = s.taxName.trim() || 'Pajak'
   busy.value = true
   try {
+    // Kirim hanya pengaturan yang berubah (di atas yang tersimpan) agar log aktivitas tepat.
+    const next: StoreSettings = { ...s, receiptHeader: s.receiptHeader.trim(), receiptFooter: s.receiptFooter.trim() }
+    const before = initial().settings
+    const changed = Object.fromEntries((Object.keys(next) as (keyof StoreSettings)[])
+      .filter((k) => JSON.stringify(next[k]) !== JSON.stringify(before[k])).map((k) => [k, next[k]]))
     await sbQuery(useSupabase().from('stores').update({
-      name: form.name.trim(), address: form.address.trim(), phone: form.phone.trim(), settings: { ...s, receiptHeader: s.receiptHeader.trim(), receiptFooter: s.receiptFooter.trim() },
+      name: form.name.trim(), address: form.address.trim(), phone: form.phone.trim(),
+      settings: { ...(session.store?.settings ?? {}), ...changed },
     }).eq('id', session.store!.id))
     await session.loadProfile()
     reset()
@@ -94,7 +100,19 @@ onBeforeRouteLeave(() => (dirty.value ? window.confirm('Perubahan pengaturan bel
                 <button v-for="w in [58, 80] as const" :key="w" type="button" role="radio" :aria-checked="s.paperWidthMm === w" class="chip justify-center h-10" :class="s.paperWidthMm === w && 'chip-on'" @click="s.paperWidthMm = w">{{ w }} mm</button>
               </div>
             </div>
-            <ToggleSwitch v-model="s.autoPrintReceipt" label="Cetak struk otomatis setelah bayar" subtitle="Dialog cetak browser langsung terbuka" />
+            <ToggleSwitch v-model="s.autoPrintReceipt" label="Cetak struk otomatis setelah bayar" subtitle="Langsung ke printer thermal, atau membuka dialog cetak browser" />
+            <div class="flex items-center gap-3">
+              <div class="flex-1">
+                <div class="font-medium">Jumlah salinan struk</div>
+                <div class="text-sm text-ink-2">Untuk printer thermal langsung (mis. 2 = untuk pelanggan & arsip)</div>
+              </div>
+              <div class="flex items-center gap-1">
+                <button type="button" class="btn-outline h-9 w-9 px-0" aria-label="Kurangi salinan" :disabled="s.receiptCopies <= 1" @click="s.receiptCopies--">−</button>
+                <span class="w-8 text-center font-bold" data-testid="receipt-copies">{{ s.receiptCopies }}</span>
+                <button type="button" class="btn-outline h-9 w-9 px-0" aria-label="Tambah salinan" :disabled="s.receiptCopies >= 3" @click="s.receiptCopies++">+</button>
+              </div>
+            </div>
+            <p class="text-xs text-ink-2">Printer dipilih per perangkat di <NuxtLink to="/printer" class="underline">Lainnya › Printer</NuxtLink>.</p>
           </SectionCard>
         </div>
         <div class="space-y-4">
@@ -133,6 +151,8 @@ onBeforeRouteLeave(() => (dirty.value ? window.confirm('Perubahan pengaturan bel
           <SectionCard title="Layar Dapur">
             <ToggleSwitch v-model="s.kitchenDisplayEnabled" label="Kirim pesanan ke Layar Dapur"
               subtitle="Pesanan muncul di dapur saat Simpan, Kirim ke dapur, atau Bayar. Kasir diberi tahu saat pesanan siap." />
+            <ToggleSwitch v-model="s.printKitchenOnSave" label="Cetak tiket dapur"
+              subtitle="Tiket dicetak di printer thermal kasir saat Simpan, Kirim ke dapur, atau Bayar. Bisa dipakai bersama atau tanpa Layar Dapur." />
           </SectionCard>
         </div>
       </div>

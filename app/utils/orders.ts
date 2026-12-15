@@ -73,15 +73,17 @@ function items(p: PricedCart, withDiscount: boolean, sentQty: (i: number) => num
   }))
 }
 
-export function openOrderPayload(p: PricedCart, id: string, number: string, extra: { deviceId?: string; shiftId?: string | null; kitchen?: object | null }) {
-  const sent = (i: number) => (extra.kitchen ? p.cart.lines[i]?.qty : p.cart.lines[i]?.sentQty) ?? 0
+type Extra = { deviceId?: string; shiftId?: string | null; kitchen?: object | null; sentAll?: boolean }
+
+export function openOrderPayload(p: PricedCart, id: string, number: string, extra: Extra) {
+  const sent = (i: number) => (extra.kitchen || extra.sentAll ? p.cart.lines[i]?.qty : p.cart.lines[i]?.sentQty) ?? 0
   return { ...base(p, id, number, extra), items: items(p, false, sent), kitchen: extra.kitchen ?? null }
 }
 
 export function payPayload(p: PricedCart, id: string, number: string, payments: PaymentInput[],
-  extra: { deviceId?: string; shiftId?: string | null; kitchen?: object | null }) {
+  extra: Extra) {
   const r = p.result
-  const sent = (i: number) => (extra.kitchen ? p.cart.lines[i]?.qty : p.cart.lines[i]?.sentQty) ?? 0
+  const sent = (i: number) => (extra.kitchen || extra.sentAll ? p.cart.lines[i]?.qty : p.cart.lines[i]?.sentQty) ?? 0
   return {
     ...base(p, id, number, extra),
     items: items(p, true, sent),

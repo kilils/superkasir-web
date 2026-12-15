@@ -46,9 +46,19 @@ async function doVoid(reason: string) {
   } catch (e) { toast.error(errorMessage(e)) } finally { busy.value = false }
 }
 
-function print() {
+const { out, printer } = usePrint()
+async function print() {
+  const d = detail.value
+  if (!d) return
+  const first = printed.value === 0
   printed.value++
-  nextTick(() => window.print())
+  await out({
+    doc: receiptFor(d, !first || !isNew.value), withLogo: true, label: 'Struk',
+    qrUrl: d.order.status === 'PAID' ? link.value : null,
+    copies: isNew.value && first ? session.settings.receiptCopies : 1,
+    openDrawer: isNew.value && first && d.payments.some((p) => p.method === 'CASH'),
+    browser: () => nextTick(() => window.print()),
+  })
 }
 onMounted(() => { if (isNew.value && session.settings.autoPrintReceipt && detail.value) setTimeout(print, 300) })
 </script>
@@ -82,7 +92,11 @@ onMounted(() => { if (isNew.value && session.settings.autoPrintReceipt && detail
           <button class="btn-outline h-12 flex-1" :disabled="!doc" @click="print"><Printer class="h-5 w-5" /> {{ printed ? 'Cetak Ulang' : 'Cetak Struk' }}</button>
           <NuxtLink to="/kasir" class="btn-primary h-12 flex-1"><Plus class="h-5 w-5" /> Transaksi Baru</NuxtLink>
         </div>
-        <p class="text-xs text-ink-3 mt-3 max-w-md mx-auto lg:mx-0">Struk dicetak lewat dialog cetak browser. Pilih printer struk {{ session.settings.paperWidthMm }} mm.</p>
+        <PrinterChip class="mt-3 max-w-md mx-auto lg:mx-0" />
+        <p v-if="!printer.direct" class="text-xs text-ink-3 mt-3 max-w-md mx-auto lg:mx-0">
+          Struk dicetak lewat dialog cetak browser. Pilih printer struk {{ session.settings.paperWidthMm }} mm,
+          atau sambungkan printer thermal langsung di <NuxtLink to="/printer" class="underline">Lainnya › Printer</NuxtLink>.
+        </p>
         <div v-if="link && detail?.order.status === 'PAID'" class="card p-4 mt-4 max-w-md mx-auto lg:mx-0" data-testid="digital-receipt">
           <div class="font-semibold">Struk digital</div>
           <p class="text-sm text-ink-2 mb-3">Pelanggan bisa memindai QR di struk atau menerima link ini. Berlaku 7 hari.</p>
