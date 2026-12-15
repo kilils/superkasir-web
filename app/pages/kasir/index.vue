@@ -104,6 +104,8 @@ async function logout() {
             class="relative text-left card overflow-hidden hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition disabled:opacity-55 disabled:hover:translate-y-0 flex flex-col"
             :aria-label="`${p.name}, ${formatRp(priceFor(catalog.data, p, channel))}${isSoldOut(p) ? ', habis' : ''}`" @click="tap(p)">
             <div class="h-1.5" :style="{ background: catColor(p) }" />
+            <img v-if="p.image_url" :src="p.image_url" alt="" loading="lazy" decoding="async" class="w-full aspect-[4/3] object-cover bg-surface-2"
+              @error="($event.target as HTMLImageElement).remove()">
             <div class="p-3 flex-1 flex flex-col gap-1">
               <div class="flex gap-1 flex-wrap min-h-0">
                 <span v-if="p.badge" class="text-[10px] font-bold uppercase bg-gold text-ink rounded px-1.5 py-0.5">{{ p.badge }}</span>

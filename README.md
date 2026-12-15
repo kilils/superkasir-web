@@ -13,7 +13,7 @@ Aplikasi ini berdiri sendiri: data **tidak** tersinkron dengan aplikasi Android.
 |---|---|---|
 | 1 | Skema DB + RLS, Owner & perangkat, login PIN, kasir, pembayaran, shift, struk | ✅ selesai |
 | 2 | Layar dapur realtime (tablet & TV), pesanan terbuka (open bill), mode offline kasir | ✅ selesai |
-| 3 | Kelola menu, promo/voucher, stok, laporan, dashboard Owner, struk digital | ⏳ berikutnya |
+| 3 | Kelola menu, promo/voucher, stok, pengguna & perangkat, pengaturan, riwayat, laporan, dasbor Owner, struk digital | ✅ selesai |
 
 ## Cara kerja login
 
@@ -39,7 +39,27 @@ Nomor nota per perangkat: `INV{yyMMdd}-{kode perangkat}-{urut}`, contoh `INV2612
 
 ## Pesanan terbuka (open bill)
 
-Menu **Pesanan** menampilkan semua pesanan yang disimpan dari semua kasir, lengkap dengan status dapur. Ketuk untuk melanjutkan (tambah item → *Kirim ke dapur* mengirim tiket **TAMBAHAN**), bayar, cetak tagihan, atau batalkan (dapur diberi tahu). Kasir boleh membatalkan pesanan yang belum dibayar; pesanan lunas hanya oleh Admin (Tahap 3).
+Menu **Pesanan** menampilkan semua pesanan yang disimpan dari semua kasir, lengkap dengan status dapur. Ketuk untuk melanjutkan (tambah item → *Kirim ke dapur* mengirim tiket **TAMBAHAN**), bayar, cetak tagihan, atau batalkan (dapur diberi tahu). Kasir boleh membatalkan pesanan yang belum dibayar; pesanan lunas hanya oleh Admin (dari **Riwayat › struk › Batalkan Transaksi**, wajib isi alasan; stok dikembalikan).
+
+## Kelola toko (Admin & Owner)
+
+Semua ada di **Lainnya**. Ubin yang tampil mengikuti peran.
+
+| Menu | Siapa | Isi |
+|---|---|---|
+| Dasbor | Admin | Penjualan hari ini vs kemarin di jam yang sama, pesanan terbuka, antrean dapur, **Perlu ditinjau**, shift aktif, stok menipis. Diperbarui otomatis saat ada transaksi. |
+| Laporan | Admin | Rentang tanggal (hari ini, kemarin, 7 hari, bulan ini, bulan lalu, atau pilih tanggal maks. 370 hari): per hari/jam, metode bayar, channel, kategori, kasir, menu terlaris. Unduh **CSV** (Excel). |
+| Riwayat Transaksi | Kasir | Transaksi per tanggal, cari nota/nama, cetak ulang, bagikan struk digital. |
+| Menu, Kategori, Channel, Add-on | Admin | Tambah/ubah/urutkan; foto menu; harga per channel; grup add-on & Level (jumlah level bisa diatur, grup bisa dimatikan). |
+| Stok | Admin | Restock, catat terbuang, koreksi; riwayat pergerakan stok. Stok hanya bisa diubah lewat fungsi ini (dicatat). |
+| Promo, Voucher | Admin | Jadwal hari/jam, channel, kuota, status *Berjalan / Di luar jadwal / Akan datang / Berakhir*. |
+| Pengguna | Owner | Tambah staf, ubah peran, reset PIN, nonaktifkan. Sesi staf langsung dicabut saat peran/PIN berubah atau dinonaktifkan. |
+| Perangkat | Owner | Ganti nama, cabut akses perangkat. |
+| Pengaturan | Admin | Info toko & logo struk, teks struk, lebar kertas, cetak otomatis, service & pajak, gambar QRIS, channel utama, wajib shift, wajib nama/no. meja, layar dapur. |
+
+**Struk digital:** setelah bayar, struk menampilkan **QR** dan tombol *Bagikan / WhatsApp / Salin link*. Link `/r/<token>` bisa dibuka pelanggan tanpa login selama **7 hari**, lalu kedaluwarsa. Tautan tidak memuat data pribadi selain isi struk.
+
+**Foto menu** disimpan di Supabase Storage (bucket publik `media`, dibuat oleh migrasi), diperkecil otomatis ke 640 px WebP. Logo & QRIS disimpan di pengaturan toko.
 
 ## Mode offline (kasir)
 
@@ -56,7 +76,7 @@ Butuh Node 22 dan Docker.
 
 ```bash
 npm install
-npm run db:start          # Supabase lokal (Postgres di :54322, API di :54321)
+npm run db:start          # Supabase lokal (Postgres di :54322, API & Storage di :54321)
 npx supabase status -o env
 ```
 
@@ -121,7 +141,7 @@ Hubungkan repo ini ke Netlify. Build sudah diatur di `netlify.toml`. Isi **Site 
 
 ```
 app/          halaman, komponen, store Pinia (frontend)
-server/api/   setup, perangkat, login PIN (pakai secret key, hanya di server)
+server/api/   setup, perangkat, login PIN, staf, struk publik (pakai secret key, hanya di server)
 shared/       logika bersama: harga/promo/voucher, keranjang, struk
 supabase/     migrasi SQL: skema, keamanan (RLS), RPC, data awal menu
 tests/        unit, db, e2e

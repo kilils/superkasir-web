@@ -3,6 +3,8 @@ import { receiptGet, receiptPrune, receiptSave } from '~/utils/idb'
 
 /** Mulai antrean sinkron & service worker (mode offline kasir). */
 export default defineNuxtPlugin(() => {
+  // Struk digital untuk pelanggan: tanpa antrean sinkron & tanpa memasang aplikasi kasir.
+  if (window.location.pathname.startsWith('/r/')) return
   const sync = useSync()
   // Nomor bisa diberi akhiran oleh server bila bentrok: samakan salinan struk lokal.
   onSynced(async (op, data) => {

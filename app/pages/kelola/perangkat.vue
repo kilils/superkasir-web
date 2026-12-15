@@ -1,0 +1,87 @@
+<script setup lang="ts">
+import { MonitorSmartphone, ChefHat, Tv, Monitor } from 'lucide-vue-next'
+import { fmtDateTime } from '~/utils/dates'
+
+definePageMeta({ minRole: 'OWNER' })
+useHead({ title: 'Perangkat — SuperKasir' })
+
+interface Dev { id: string; name: string; code: string; kind: 'POS' | 'KITCHEN' | 'TV'; created_at: string; last_seen_at: string | null; revoked_at: string | null; current: boolean }
+const session = useSession()
+const toast = useToast()
+const devices = ref<Dev[]>([])
+const KIND = { POS: { label: 'Kasir', icon: Monitor }, KITCHEN: { label: 'Dapur', icon: ChefHat }, TV: { label: 'TV Dapur', icon: Tv } }
+async function load() {
+  try { devices.value = await staffFetch<Dev[]>('/api/devices') } catch (e) { toast.error(errorMessage(e)) }
+}
+await load()
+const active = computed(() => devices.value.filter((d) => !d.revoked_at))
+const revoked = computed(() => devices.value.filter((d) => d.revoked_at))
+
+const renaming = ref<Dev | null>(null)
+const newName = ref('')
+const revoking = ref<Dev | null>(null)
+const busy = ref(false)
+async function rename() {
+  busy.value = true
+  try {
+    await staffFetch(`/api/devices/${renaming.value!.id}`, { method: 'PATCH', body: { name: newName.value } })
+    if (renaming.value!.current) {
+      const d = useDevice()
+      if (d.device.value) d.save(d.device.value.token, { ...d.device.value, name: newName.value.trim() })
+    }
+    toast.success('Nama perangkat disimpan')
+    renaming.value = null
+    await load()
+  } catch (e) { toast.error(errorMessage(e)) } finally { busy.value = false }
+}
+async function revoke() {
+  busy.value = true
+  try {
+    await staffFetch(`/api/devices/${revoking.value!.id}`, { method: 'PATCH', body: { revoke: true } })
+    toast.success(`${revoking.value!.name} dicabut`)
+    revoking.value = null
+    await load()
+  } catch (e) { toast.error(errorMessage(e)) } finally { busy.value = false }
+}
+</script>
+
+<template>
+  <div class="flex-1 min-h-0 overflow-y-auto">
+    <div class="max-w-3xl mx-auto p-4 lg:p-8">
+      <PageHeader title="Perangkat" subtitle="Browser yang boleh dipakai untuk masuk dengan PIN" back="/kelola/pengguna" />
+      <p class="text-sm text-ink-2 mb-4">Untuk menambah perangkat: buka alamat aplikasi di perangkat baru, lalu Owner masuk dengan email & kata sandi. Cabut perangkat yang hilang atau tidak dipakai lagi.</p>
+      <EmptyState v-if="!devices.length" :icon="MonitorSmartphone" title="Belum ada perangkat" />
+      <ul class="card divide-y divide-line/50 mb-6">
+        <li v-for="d in active" :key="d.id" class="flex items-center gap-3 px-4 py-3">
+          <component :is="KIND[d.kind].icon" class="h-6 w-6 text-maroon shrink-0" />
+          <div class="flex-1 min-w-0">
+            <div class="font-semibold truncate">{{ d.name }} <span class="font-mono text-sm text-ink-2">{{ d.code }}</span>
+              <span v-if="d.current" class="ml-1 text-[11px] rounded-full bg-success/10 text-success px-2">Perangkat ini</span></div>
+            <div class="text-sm text-ink-2">{{ KIND[d.kind].label }} · {{ d.last_seen_at ? `terakhir aktif ${fmtDateTime(d.last_seen_at, session.timezone)}` : 'belum pernah aktif' }}</div>
+          </div>
+          <button class="btn-ghost h-9" @click="renaming = d; newName = d.name">Ganti nama</button>
+          <button class="btn-ghost h-9 text-danger" :aria-label="`Cabut ${d.name}`" @click="revoking = d">Cabut</button>
+        </li>
+      </ul>
+      <template v-if="revoked.length">
+        <h2 class="text-sm font-semibold text-ink-2 mb-2">Sudah dicabut</h2>
+        <ul class="card divide-y divide-line/50 opacity-70">
+          <li v-for="d in revoked" :key="d.id" class="px-4 py-3 text-sm">
+            <span class="font-semibold">{{ d.name }}</span> <span class="font-mono text-ink-2">{{ d.code }}</span> · dicabut {{ fmtDateTime(d.revoked_at!, session.timezone) }}
+          </li>
+        </ul>
+      </template>
+    </div>
+    <UiModal v-if="renaming" title="Ganti nama perangkat" @close="renaming = null">
+      <label class="label" for="dev-name">Nama perangkat</label>
+      <input id="dev-name" v-model="newName" class="input mb-2" maxlength="40" autofocus @keyup.enter="rename">
+      <template #footer>
+        <button class="btn-outline" @click="renaming = null">Batal</button>
+        <button class="btn-primary" :disabled="busy || !newName.trim()" @click="rename">Simpan</button>
+      </template>
+    </UiModal>
+    <ConfirmDialog v-if="revoking" :title="`Cabut ${revoking.name}?`" danger confirm-text="Cabut" :busy="busy"
+      :message="revoking.current ? 'Ini perangkat yang sedang Anda pakai. Setelah dicabut, perangkat ini harus didaftarkan ulang oleh Owner.' : 'Perangkat tidak bisa dipakai masuk lagi sampai didaftarkan ulang oleh Owner.'"
+      @confirm="revoke" @close="revoking = null" />
+  </div>
+</template>

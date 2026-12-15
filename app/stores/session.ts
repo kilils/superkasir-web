@@ -55,13 +55,7 @@ export const useSession = defineStore('session', {
       await this.loadProfile()
     },
     async changePin(oldPin: string, newPin: string) {
-      const { headers } = useDevice()
-      const { data } = await useSupabase().auth.getSession()
-      const token = data.session?.access_token
-      if (!token) throw new Error('Sesi tidak valid. Silakan masuk lagi.')
-      await $fetch('/api/auth/change-pin', {
-        method: 'POST', body: { oldPin, newPin }, headers: { ...headers(), Authorization: `Bearer ${token}` },
-      })
+      await staffFetch('/api/auth/change-pin', { method: 'POST', body: { oldPin, newPin } })
       if (this.staff) this.staff.isDefaultPin = false
     },
     async logout() {

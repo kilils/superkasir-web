@@ -92,3 +92,15 @@ export function describeSchedule(s: Schedule): string {
   if (s.startMinute != null && s.endMinute != null) parts.push(`${minuteLabel(s.startMinute)}–${minuteLabel(s.endMinute)}`)
   return parts.length ? parts.join(' • ') : 'Berlaku setiap saat'
 }
+
+export type ScheduleStatus = 'RUNNING' | 'WAITING' | 'UPCOMING' | 'ENDED' | 'INACTIVE'
+export const SCHEDULE_STATUS_LABEL: Record<ScheduleStatus, string> = {
+  RUNNING: 'Berjalan', WAITING: 'Di luar jadwal', UPCOMING: 'Akan datang', ENDED: 'Berakhir', INACTIVE: 'Nonaktif',
+}
+/** Status promo/voucher untuk daftar (sama dengan scheduleStatus di Android). */
+export function scheduleStatus(active: boolean, s: Schedule, now: LocalNow): ScheduleStatus {
+  if (!active) return 'INACTIVE'
+  if (s.endDate && s.endDate < now.date) return 'ENDED'
+  if (s.startDate && s.startDate > now.date) return 'UPCOMING'
+  return isScheduleActive(s, now) ? 'RUNNING' : 'WAITING'
+}

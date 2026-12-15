@@ -1,20 +1,36 @@
 <script setup lang="ts">
-import { LogOut, Monitor, KeyRound, BarChart3, Settings, Users, Tag, Package, History, } from 'lucide-vue-next'
-import { ROLE_LABEL } from '~/utils/settings'
+import { LogOut, Monitor, KeyRound, BarChart3, Settings, Users, BadgePercent, Ticket, Package, History, LayoutDashboard,
+  UtensilsCrossed, Tags, ListPlus, Store, MonitorSmartphone } from 'lucide-vue-next'
+import { ROLE_LABEL, type Role } from '~/utils/settings'
 useHead({ title: 'Lainnya — SuperKasir' })
 
 const session = useSession()
 const cart = useCart()
 const { device } = useDevice()
 const showPin = ref(false)
-const soon = [
-  { icon: History, label: 'Riwayat Transaksi', phase: 3 },
-  { icon: Package, label: 'Kelola Menu & Stok', phase: 3 },
-  { icon: Tag, label: 'Promo & Voucher', phase: 3 },
-  { icon: BarChart3, label: 'Laporan & Dasbor', phase: 3 },
-  { icon: Users, label: 'Pengguna', phase: 3 },
-  { icon: Settings, label: 'Pengaturan', phase: 3 },
+interface Tile { to: string; icon: unknown; label: string; hint: string; min: Role }
+const groups: { title: string; tiles: Tile[] }[] = [
+  { title: 'Penjualan', tiles: [
+    { to: '/dasbor', icon: LayoutDashboard, label: 'Dasbor', hint: 'Pantau toko & perlu ditinjau', min: 'ADMIN' },
+    { to: '/laporan', icon: BarChart3, label: 'Laporan', hint: 'Penjualan per hari, jam, menu', min: 'ADMIN' },
+    { to: '/riwayat', icon: History, label: 'Riwayat Transaksi', hint: 'Cetak ulang, struk digital', min: 'CASHIER' },
+  ] },
+  { title: 'Kelola', tiles: [
+    { to: '/kelola/menu', icon: UtensilsCrossed, label: 'Menu', hint: 'Daftar menu, harga, foto', min: 'ADMIN' },
+    { to: '/kelola/kategori', icon: Tags, label: 'Kategori', hint: 'Kelompok & urutan menu', min: 'ADMIN' },
+    { to: '/kelola/addon', icon: ListPlus, label: 'Add-on', hint: 'Topping, sambal, level pedas', min: 'ADMIN' },
+    { to: '/kelola/channel', icon: Store, label: 'Channel & Harga', hint: 'Dine in, take away, ojol', min: 'ADMIN' },
+    { to: '/kelola/promo', icon: BadgePercent, label: 'Promo', hint: 'Diskon terjadwal', min: 'ADMIN' },
+    { to: '/kelola/voucher', icon: Ticket, label: 'Voucher', hint: 'Kode voucher & kuota', min: 'ADMIN' },
+    { to: '/kelola/stok', icon: Package, label: 'Stok', hint: 'Stok menu & riwayat', min: 'ADMIN' },
+  ] },
+  { title: 'Toko', tiles: [
+    { to: '/kelola/pengguna', icon: Users, label: 'Pengguna', hint: 'Akun & PIN staf', min: 'OWNER' },
+    { to: '/kelola/perangkat', icon: MonitorSmartphone, label: 'Perangkat', hint: 'Perangkat terdaftar', min: 'OWNER' },
+    { to: '/pengaturan', icon: Settings, label: 'Pengaturan', hint: 'Toko, struk, pajak, QRIS', min: 'ADMIN' },
+  ] },
 ]
+const visible = computed(() => groups.map((g) => ({ ...g, tiles: g.tiles.filter((t) => session.can(t.min)) })).filter((g) => g.tiles.length))
 async function logout() {
   try { await session.logout() } catch (e) { useToast().error(errorMessage(e)); return }
   cart.clear()
@@ -24,7 +40,7 @@ async function logout() {
 
 <template>
   <div class="flex-1 min-h-0 overflow-y-auto">
-    <div class="max-w-3xl mx-auto p-4 lg:p-8 space-y-6">
+    <div class="max-w-4xl mx-auto p-4 lg:p-8 space-y-6">
       <section class="card p-5 flex items-center gap-4">
         <div class="h-14 w-14 rounded-full bg-maroon text-white grid place-items-center text-xl font-bold">{{ session.staff?.name.slice(0, 1).toUpperCase() }}</div>
         <div class="flex-1 min-w-0">
@@ -35,7 +51,7 @@ async function logout() {
       </section>
 
       <div v-if="session.staff?.isDefaultPin" class="rounded-xl bg-gold-100 text-gold-ink p-4 text-sm flex items-center gap-3" role="status">
-        <span class="flex-1">⚠️ Anda masih memakai PIN bawaan. Segera ganti PIN agar akun aman.</span>
+        <span class="flex-1">⚠️ Anda belum mengganti PIN sendiri (PIN bawaan atau dibuat Owner). Segera ganti PIN agar akun aman.</span>
         <button class="btn-gold h-9 text-sm" @click="showPin = true">Ganti PIN</button>
       </div>
 
@@ -49,14 +65,14 @@ async function logout() {
         </NuxtLink>
       </section>
 
-      <section>
-        <h2 class="text-sm font-semibold text-ink-2 mb-2">Segera hadir</h2>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div v-for="s in soon" :key="s.label" class="card p-4 opacity-60">
-            <component :is="s.icon" class="h-6 w-6 text-maroon mb-2" />
-            <div class="text-sm font-semibold">{{ s.label }}</div>
-            <div class="text-xs text-ink-3">Tahap {{ s.phase }}</div>
-          </div>
+      <section v-for="g in visible" :key="g.title">
+        <h2 class="text-sm font-semibold text-ink-2 mb-2">{{ g.title }}</h2>
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+          <NuxtLink v-for="t in g.tiles" :key="t.to" :to="t.to" class="card p-4 hover:shadow-md hover:-translate-y-0.5 transition">
+            <component :is="t.icon" class="h-6 w-6 text-maroon mb-2" />
+            <div class="font-semibold">{{ t.label }}</div>
+            <div class="text-xs text-ink-2">{{ t.hint }}</div>
+          </NuxtLink>
         </div>
       </section>
     </div>
