@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { describeSecretKeyProblem as d, secretKeyFormatProblem as f } from '../../server/utils/keyCheck'
 
-const URL_OK = 'https://nwwudkpvqcofesulcjdb.supabase.co'
+const URL_OK = 'https://abcdefghijklmnopqrst.supabase.co'
 const jwt = (p: object) => `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify(p)).toString('base64url')}.sig`
 
 describe('describeSecretKeyProblem', () => {
   it('mengenali URL salah', () => {
-    expect(d('nwwudkpvqcofesulcjdb', 'sb_secret_x')).toMatch(/tidak berbentuk/)
+    expect(d('abcdefghijklmnopqrst', 'sb_secret_x')).toMatch(/tidak berbentuk/)
     expect(d(URL_OK + '/rest/v1/', 'sb_secret_x')).toMatch(/path/)
   })
   it('Supabase lokal & key lokal yang wajar tidak dianggap salah format', () => {
@@ -21,7 +21,7 @@ describe('describeSecretKeyProblem', () => {
   })
   it('mengenali key yang tertukar / salah jenis', () => {
     expect(d(URL_OK, 'sb_publishable_abc')).toMatch(/publishable/)
-    expect(d(URL_OK, jwt({ role: 'anon', ref: 'nwwudkpvqcofesulcjdb' }))).toMatch(/anon/)
+    expect(d(URL_OK, jwt({ role: 'anon', ref: 'abcdefghijklmnopqrst' }))).toMatch(/anon/)
     expect(d(URL_OK, jwt({ role: 'service_role', ref: 'projectlainxxxxxxxxx' }))).toMatch(/project lain/)
     expect(d(URL_OK, 'abc')).toMatch(/sb_secret_/)
   })
