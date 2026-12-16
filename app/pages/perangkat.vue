@@ -7,6 +7,8 @@ const { device, save, forget } = useDevice()
 const session = useSession()
 const toast = useToast()
 const needsSetup = ref(false)
+/** Pesan bila server gagal mengecek status toko (mis. env Supabase di hosting belum benar). */
+const statusError = ref('')
 const busy = ref(false)
 const error = ref('')
 const f = reactive({ email: '', password: '', name: 'Kasir 2', kind: 'POS' as DeviceInfo['kind'] })
@@ -20,8 +22,12 @@ const KINDS = [
 ] as const
 
 onMounted(async () => {
-  const s = await $fetch<{ needsSetup: boolean }>('/api/setup/status').catch(() => null)
-  needsSetup.value = !!s?.needsSetup
+  try {
+    const s = await $fetch<{ needsSetup: boolean }>('/api/setup/status')
+    needsSetup.value = !!s.needsSetup
+  } catch (e) {
+    statusError.value = errorMessage(e)
+  }
 })
 
 async function register() {
@@ -107,6 +113,10 @@ async function unregister() {
     </div>
 
     <form v-else class="space-y-4" @submit.prevent="register">
+      <div v-if="statusError" class="rounded-xl border-2 border-danger/40 bg-red-50 p-3 text-sm" role="alert" data-testid="status-error">
+        <p class="font-semibold text-danger">Server belum terhubung ke database</p>
+        <p class="text-ink-2 mt-1">{{ statusError }}. Periksa environment variable Supabase di hosting (lihat README), lalu deploy ulang.</p>
+      </div>
       <p class="text-ink-2">Browser ini belum terdaftar. Owner masuk dengan email & kata sandi untuk mendaftarkannya.</p>
       <div><label class="label" for="r-email">Email Owner</label><input id="r-email" v-model="f.email" type="email" class="input" autocomplete="username" required></div>
       <div><label class="label" for="r-pw">Kata sandi</label><input id="r-pw" v-model="f.password" type="password" class="input" autocomplete="current-password" required></div>
