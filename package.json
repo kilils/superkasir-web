@@ -14,7 +14,8 @@
     "test:e2e": "playwright test",
     "db:start": "supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta,mailpit",
     "db:reset": "supabase db reset",
-    "db:migrate:remote": "node scripts/migrate-remote.mjs"
+    "db:migrate:remote": "node scripts/migrate-remote.mjs",
+    "recovery:hash": "node scripts/recovery-hash.mjs"
   },
   "dependencies": {
     "@pinia/nuxt": "^1.0.3",

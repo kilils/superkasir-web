@@ -28,6 +28,10 @@ export default defineConfig({
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
-    env: { PORT: String(PORT), HOST: '127.0.0.1' },
+    env: {
+      PORT: String(PORT), HOST: '127.0.0.1',
+      // Hash kode pemulihan KHUSUS TES ('kode-pemulihan-khusus-tes-e2e'), dipakai 08-pemulihan.spec.ts.
+      NUXT_RECOVERY_CODE_HASH: 'scrypt$16384$8$1$ZsC8T5LMmNIMmucgffyCLw$w8Ravo8f8McjRG2O7ZnmmfYx1rcthBCX67aGL7B9U30',
+    },
   },
 })

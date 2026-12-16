@@ -10,9 +10,11 @@ export default defineNuxtConfig({
   css: ['~/assets/css/main.css'],
   vite: { plugins: [tailwindcss()] },
   runtimeConfig: {
-    // Hanya di server. Isi lewat env NUXT_SUPABASE_SECRET_KEY & NUXT_SETUP_CODE.
+    // Hanya di server. Isi lewat env NUXT_SUPABASE_SECRET_KEY, NUXT_SETUP_CODE & NUXT_RECOVERY_CODE_HASH.
     supabaseSecretKey: '',
     setupCode: '',
+    /** Hash scrypt kode pemulihan PIN (npm run recovery:hash). Kosong = fitur nonaktif. */
+    recoveryCodeHash: '',
     public: {
       // NUXT_PUBLIC_SUPABASE_URL & NUXT_PUBLIC_SUPABASE_KEY (publishable/anon key)
       supabaseUrl: '',

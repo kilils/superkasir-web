@@ -135,6 +135,37 @@ Menu **Lainnya › Bahan & HPP**. Daftar bahan dan resep diatur **kantor pusat**
 - **Laporan**: kartu **HPP** dan **Laba kotor** (penjualan setelah diskon, sebelum pajak & service, dikurangi HPP),
   margin, laba per menu dan per cabang, serta peringatan menu yang belum punya HPP. Ikut diekspor ke CSV.
 
+## Lupa PIN (kode pemulihan)
+
+Untuk keadaan darurat, mis. situs demo dipakai orang lain lalu PIN Owner diganti. Di layar masuk ada **Lupa PIN?**:
+masukkan **kode pemulihan**, lalu PIN **semua pengguna** toko kembali ke PIN bawaan dan semua yang sedang masuk dikeluarkan.
+
+| Peran | PIN bawaan |
+|---|---|
+| Owner | `1234` |
+| Admin | `2222` |
+| Kasir | `1111` |
+| Dapur | `3333` |
+
+Cara memasang (sekali saja):
+
+```bash
+npm run recovery:hash -- --generate
+```
+
+Perintah ini menampilkan **kode pemulihan** acak dan baris `NUXT_RECOVERY_CODE_HASH=scrypt$…`.
+Simpan **kodenya** di tempat aman (pengelola kata sandi atau catatan pribadi). Pasang **hash-nya** di Netlify
+(*Site configuration › Environment variables*), lalu **Trigger deploy**. Mau pakai kode sendiri (min. 16 karakter)?
+Jalankan `npm run recovery:hash` tanpa `--generate`.
+
+Pengamanan:
+- Kode tidak ada di repo atau database. Server hanya menyimpan hash scrypt-nya. Tanpa env ini, fitur nonaktif.
+- Hanya bisa dipakai dari **perangkat terdaftar**; maksimal **5 percobaan salah per 15 menit**.
+- Setiap percobaan (gagal maupun berhasil) tercatat merah di **Log Aktivitas**.
+- Untuk mengganti kode: buat hash baru dan ganti env-nya. Kode lama langsung tidak berlaku.
+- Setelah reset, segera ganti PIN Owner (**Lainnya › Ganti PIN**) dan PIN staf (**Pengguna**).
+- Untuk demo: berikan PIN Kasir/Admin saja, jangan email & kata sandi Owner.
+
 ## Mode offline (kasir)
 
 - Aplikasi disimpan di perangkat (service worker), jadi tetap terbuka walau internet putus — juga setelah dimuat ulang.
@@ -208,6 +239,8 @@ Siapkan dulu dari dasbor Supabase › **Project Settings › API Keys**: *Publis
    | `NUXT_PUBLIC_SUPABASE_KEY` | Publishable key (`sb_publishable_…`) | tidak |
    | `NUXT_SUPABASE_SECRET_KEY` | Secret key (`sb_secret_…`) — centang **Contains secret values** | **ya**, jangan pernah di-commit |
    | `NUXT_SETUP_CODE` | Kode bebas, mis. 8+ huruf/angka acak. Diminta saat membuat akun Owner | disarankan |
+
+   | `NUXT_RECOVERY_CODE_HASH` | **Hash** kode pemulihan PIN (lihat *Lupa PIN* di bawah) — centang **Contains secret values** | disarankan |
 
    `NUXT_SETUP_CODE` mencegah orang lain membuat akun Owner lebih dulu. Setelah akun Owner dibuat, halaman setup tertutup dengan sendirinya.
 5. Klik **Deploy**. Tunggu ±2–3 menit sampai status *Published*. Alamatnya seperti `https://<nama-acak>.netlify.app`.

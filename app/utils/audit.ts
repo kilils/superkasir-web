@@ -5,7 +5,7 @@ export const AUDIT_GROUPS = {
   STOCK: { label: 'Stok & bahan', actions: ['STOCK', 'INGREDIENT', 'PURCHASE', 'OPNAME'] },
   MENU: { label: 'Menu & katalog', actions: ['MENU_CREATE', 'MENU_UPDATE', 'MENU_PRICE', 'MENU_DELETE', 'CATALOG', 'RECIPE', 'MENU_COST'] },
   PROMO: { label: 'Promo & voucher', actions: ['PROMO', 'VOUCHER'] },
-  ACCESS: { label: 'Pengguna, perangkat & cabang', actions: ['BRANCH', 'STAFF_CREATE', 'STAFF_UPDATE', 'PIN_RESET', 'PIN_CHANGE', 'LOGIN_LOCKED', 'DEVICE_REGISTER', 'DEVICE_UPDATE', 'DEVICE_REVOKE', 'STORE_SETUP'] },
+  ACCESS: { label: 'Pengguna, perangkat & cabang', actions: ['BRANCH', 'STAFF_CREATE', 'STAFF_UPDATE', 'PIN_RESET', 'PIN_CHANGE', 'PIN_RECOVERY', 'PIN_RECOVERY_FAILED', 'LOGIN_LOCKED', 'DEVICE_REGISTER', 'DEVICE_UPDATE', 'DEVICE_REVOKE', 'STORE_SETUP'] },
   SETTINGS: { label: 'Pengaturan', actions: ['SETTINGS'] },
   REVIEW: { label: 'Tinjauan', actions: ['REVIEW_RESOLVE'] },
 } as const
@@ -17,7 +17,7 @@ export function auditGroup(action: string): AuditGroup {
 }
 
 /** Aksi yang perlu perhatian lebih (ditandai merah). */
-export const AUDIT_SENSITIVE = new Set(['ORDER_VOID', 'MENU_PRICE', 'MENU_DELETE', 'PIN_RESET', 'LOGIN_LOCKED', 'DEVICE_REVOKE', 'DEVICE_REGISTER'])
+export const AUDIT_SENSITIVE = new Set(['PIN_RECOVERY', 'PIN_RECOVERY_FAILED', 'ORDER_VOID', 'MENU_PRICE', 'MENU_DELETE', 'PIN_RESET', 'LOGIN_LOCKED', 'DEVICE_REVOKE', 'DEVICE_REGISTER'])
 
 export interface AuditRow {
   id: number; at: string; staff_name: string; staff_role: string; device_id: string | null; branch_id?: string | null; action: string; summary: string

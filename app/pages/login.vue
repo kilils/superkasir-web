@@ -54,6 +54,28 @@ async function submit() {
   }
 }
 watch(pin, (v) => { if (v.length === 6) submit() })
+
+// ---- Lupa PIN: kode pemulihan mengembalikan PIN semua pengguna ke PIN bawaan.
+const ROLE_ORDER: Role[] = ['OWNER', 'ADMIN', 'CASHIER', 'KITCHEN']
+const recover = ref<{ code: string; busy: boolean; error: string; done: Record<string, string> | null } | null>(null)
+function openRecover() { recover.value = { code: '', busy: false, error: '', done: null } }
+async function submitRecover() {
+  const r = recover.value!
+  if (r.code.trim().length < 16) { r.error = 'Kode pemulihan minimal 16 karakter'; return }
+  r.busy = true
+  r.error = ''
+  try {
+    const res = await $fetch<{ count: number; pins: Record<string, string> }>('/api/auth/recover', { method: 'POST', headers: headers(), body: { code: r.code } })
+    r.done = res.pins
+    r.code = ''
+    selected.value = null
+    lockedUntil.value = 0
+    info.value = await $fetch('/api/auth/staff', { headers: headers() })
+  } catch (e: any) {
+    const left = e?.data?.data?.attemptsLeft
+    r.error = e?.statusCode === 401 && left != null ? `Kode pemulihan salah. Sisa ${left} percobaan.` : errorMessage(e)
+  } finally { r.busy = false }
+}
 </script>
 
 <template>
@@ -93,7 +115,36 @@ watch(pin, (v) => { if (v.length === 6) submit() })
         <p v-if="error" class="text-danger text-sm text-center mt-4" role="alert">{{ error }}</p>
       </template>
       <p v-else class="text-center text-ink-2">Pilih nama Anda di sebelah kiri.</p>
-      <NuxtLink to="/perangkat" class="text-center text-xs text-ink-3 mt-8 hover:underline">Pengaturan perangkat</NuxtLink>
+      <div class="flex justify-center gap-4 mt-8 text-xs text-ink-3">
+        <button type="button" class="hover:underline" @click="openRecover">Lupa PIN?</button>
+        <NuxtLink to="/perangkat" class="hover:underline">Pengaturan perangkat</NuxtLink>
+      </div>
     </section>
+
+    <UiModal v-if="recover" title="Lupa PIN" @close="recover = null">
+      <div v-if="recover.done" class="space-y-3 pb-2" data-testid="recover-done">
+        <p class="rounded-xl bg-success/10 text-success p-3 text-sm font-semibold" role="status">PIN semua pengguna sudah dikembalikan ke PIN bawaan.</p>
+        <dl class="grid grid-cols-2 gap-2 text-sm">
+          <template v-for="r in ROLE_ORDER" :key="r">
+            <dt class="text-ink-2">{{ ROLE_LABEL[r] }}</dt><dd class="font-mono font-bold">{{ recover.done[r] }}</dd>
+          </template>
+        </dl>
+        <p class="text-sm text-ink-2">Semua yang sedang masuk sudah dikeluarkan. Setelah masuk, segera ganti PIN lewat <b>Lainnya › Ganti PIN</b>, dan PIN staf lewat <b>Pengguna</b>.</p>
+      </div>
+      <form v-else class="space-y-3 pb-2" @submit.prevent="submitRecover">
+        <p class="text-sm text-ink-2">Masukkan <b>kode pemulihan</b> milik pemilik toko. PIN <b>semua pengguna</b> (termasuk Owner) akan dikembalikan ke PIN bawaan dan semua yang sedang masuk akan dikeluarkan.</p>
+        <p class="text-sm text-ink-2">Lupa PIN staf saja? Minta Owner meresetnya di menu Pengguna.</p>
+        <div>
+          <label class="label" for="rc-code">Kode pemulihan</label>
+          <input id="rc-code" v-model="recover.code" type="password" class="input font-mono" autocomplete="off" maxlength="200" autofocus>
+        </div>
+        <p v-if="recover.error" class="text-danger text-sm" role="alert">{{ recover.error }}</p>
+        <button type="submit" class="hidden" />
+      </form>
+      <template #footer>
+        <button class="btn-outline" @click="recover = null">{{ recover.done ? 'Tutup' : 'Batal' }}</button>
+        <button v-if="!recover.done" class="btn-primary" :disabled="recover.busy" @click="submitRecover">Reset Semua PIN</button>
+      </template>
+    </UiModal>
   </div>
 </template>
