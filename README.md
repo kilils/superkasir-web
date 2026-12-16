@@ -166,6 +166,31 @@ Pengamanan:
 - Setelah reset, segera ganti PIN Owner (**Lainnya › Ganti PIN**) dan PIN staf (**Pengguna**).
 - Untuk demo: berikan PIN Kasir/Admin saja, jangan email & kata sandi Owner.
 
+### Alternatif: skrip database (Docker)
+
+Bila tidak bisa membuka aplikasi atau kode pemulihan belum dipasang, PIN bisa dikembalikan langsung di database
+dengan `scripts/reset-pin/`. Hanya butuh **Docker** (tidak perlu psql atau Node).
+
+1. Ambil alamat database: dasbor Supabase › tombol **Connect** › **Session pooler** (port `5432`),
+   ganti `[YOUR-PASSWORD]` dengan kata sandi database (lupa? *Project Settings › Database › Reset database password*).
+2. Jalankan dari folder proyek, lalu tempel alamat database saat ditanya dan ketik `RESET`:
+
+   ```bash
+   ./scripts/reset-pin/reset-pin.sh
+   ```
+
+   Windows (PowerShell, Docker Desktop menyala):
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\scripts\reset-pin\reset-pin.ps1
+   ```
+
+Hasilnya sama dengan tombol **Lupa PIN?**: semua PIN kembali ke bawaan (tabel di atas), kuncian salah PIN dihapus,
+semua yang sedang masuk dikeluarkan, dan tercatat di Log Aktivitas. Semua dijalankan dalam satu transaksi;
+bila ada yang gagal, tidak ada yang berubah. Opsi: `--store <uuid>` (satu toko saja), `--yes` (tanpa konfirmasi),
+`DATABASE_URL=...` (tanpa ditanya), `PG_IMAGE=...` (image Postgres lain bila Docker Hub dibatasi, mis.
+`public.ecr.aws/docker/library/postgres:17-alpine`).
+
 ## Mode offline (kasir)
 
 - Aplikasi disimpan di perangkat (service worker), jadi tetap terbuka walau internet putus — juga setelah dimuat ulang.
