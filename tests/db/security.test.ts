@@ -7,7 +7,7 @@ const PUBLIC_TABLES = ['stores', 'staff', 'devices', 'login_attempts', 'categori
   'shifts', 'orders', 'order_items', 'order_discounts', 'payments', 'stock_movements', 'kitchen_tickets', 'review_items', 'audit_log',
   'branches', 'staff_branches', 'staff_sessions', 'product_branches',
   'ingredients', 'ingredient_branches', 'recipe_items', 'product_costs', 'ingredient_movements', 'purchases', 'purchase_items',
-  'stock_opnames', 'stock_opname_items', 'order_item_costs']
+  'stock_opnames', 'stock_opname_items', 'order_item_costs', 'ip_attempts']
 
 describe('RLS & hak akses', () => {
   it('semua tabel publik memakai RLS', () => withTx(async (db) => {
@@ -15,6 +15,17 @@ describe('RLS & hak akses', () => {
       where n.nspname = 'public' and c.relkind = 'r'`)
     expect(rows.length).toBe(PUBLIC_TABLES.length)
     for (const r of rows) expect(r.relrowsecurity, r.relname).toBe(true)
+  }))
+
+  it('server (service_role) punya hak tabel eksplisit; log audit hanya-tambah', () => withTx(async (db) => {
+    const rows = await db.q(`select c.relname,
+        has_table_privilege('service_role', c.oid, 'SELECT') s, has_table_privilege('service_role', c.oid, 'INSERT') i,
+        has_table_privilege('service_role', c.oid, 'UPDATE') u, has_table_privilege('service_role', c.oid, 'DELETE') d
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r'`)
+    for (const r of rows) {
+      expect([r.s, r.i], r.relname).toEqual([true, true])
+      if (r.relname === 'audit_log') expect([r.u, r.d], r.relname).toEqual([false, false])
+    }
   }))
 
   it('anon tidak bisa membaca tabel apa pun', () => withTx(async (db) => {

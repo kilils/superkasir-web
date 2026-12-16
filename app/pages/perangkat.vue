@@ -10,6 +10,8 @@ const needsSetup = ref(false)
 /** Pesan bila server gagal mengecek status toko (mis. env Supabase di hosting belum benar). */
 const statusError = ref('')
 const statusDetail = ref('')
+/** Sakelar Owner aktif: browser baru didaftarkan otomatis sebagai Kasir. */
+const autoBusy = ref(false)
 const busy = ref(false)
 const error = ref('')
 const f = reactive({ email: '', password: '', name: 'Kasir 2', kind: 'POS' as DeviceInfo['kind'] })
@@ -24,13 +26,30 @@ const KINDS = [
 
 onMounted(async () => {
   try {
-    const s = await $fetch<{ needsSetup: boolean }>('/api/setup/status')
+    const s = await $fetch<{ needsSetup: boolean; openDevices?: boolean }>('/api/setup/status')
     needsSetup.value = !!s.needsSetup
+    if (s.openDevices && !device.value) await autoRegister()
   } catch (e) {
     statusError.value = errorMessage(e)
     statusDetail.value = (e as { data?: { data?: { why?: string } } })?.data?.data?.why ?? ''
   }
 })
+
+async function autoRegister() {
+  autoBusy.value = true
+  try {
+    const sync = useSync()
+    await sync.reload()
+    if (sync.count) return // ada transaksi lama yang belum terkirim: biarkan Owner menangani lewat form
+    const res = await $fetch<{ deviceToken: string; device: DeviceInfo }>('/api/devices/auto', { method: 'POST' })
+    save(res.deviceToken, res.device)
+    await navigateTo('/login')
+  } catch (e) {
+    error.value = errorMessage(e)
+  } finally {
+    autoBusy.value = false
+  }
+}
 
 async function register() {
   error.value = ''
@@ -108,6 +127,8 @@ async function unregister() {
         <button class="btn-outline" @click="unregister">Lepas perangkat</button>
       </div>
     </div>
+
+    <div v-else-if="autoBusy" class="py-6 text-center text-ink-2" role="status">Menyiapkan perangkat…</div>
 
     <div v-else-if="needsSetup">
       <p class="text-ink-2 mb-6">Toko belum disiapkan. Buat akun Owner terlebih dahulu.</p>

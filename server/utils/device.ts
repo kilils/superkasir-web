@@ -7,6 +7,8 @@ export interface DeviceRow {
   code: string
   kind: 'POS' | 'KITCHEN' | 'TV'
   branch_id: string
+  /** Terdaftar otomatis lewat sakelar Owner (perangkat tamu). */
+  auto_registered?: boolean
 }
 
 /** Perangkat terdaftar dari header x-device-token, atau 401. */
@@ -16,7 +18,7 @@ export async function requireDevice(event: H3Event): Promise<DeviceRow> {
     throw createError({ statusCode: 401, statusMessage: 'Perangkat belum terdaftar' })
   }
   const db = supabaseAdmin()
-  const { data, error } = await db.from('devices').select('id, store_id, name, code, kind, branch_id')
+  const { data, error } = await db.from('devices').select('id, store_id, name, code, kind, branch_id, auto_registered')
     .eq('token_hash', sha256(token)).is('revoked_at', null).maybeSingle()
   if (error) dbError(error)
   if (!data) throw createError({ statusCode: 401, statusMessage: 'Perangkat belum terdaftar atau sudah dicabut' })

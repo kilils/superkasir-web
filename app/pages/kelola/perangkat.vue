@@ -15,6 +15,7 @@ interface Dev {
   last_seen_at: string | null
   revoked_at: string | null
   current: boolean
+  auto_registered?: boolean
 }
 const session = useSession()
 const toast = useToast()
@@ -24,6 +25,26 @@ async function load() {
   try { devices.value = await staffFetch<Dev[]>('/api/devices') } catch (e) { toast.error(errorMessage(e)) }
 }
 await load()
+
+/** Sakelar "Perangkat baru langsung bisa login". */
+const openDevices = ref(false)
+try { openDevices.value = (await staffFetch<{ open: boolean }>('/api/devices/open')).open } catch (e) { toast.error(errorMessage(e)) }
+const guestCount = computed(() => devices.value.filter((d) => d.auto_registered && !d.revoked_at && !d.current).length)
+const confirmOff = ref(false)
+async function setOpen(open: boolean) {
+  busy.value = true
+  try {
+    const r = await staffFetch<{ open: boolean; revoked: number }>('/api/devices/open', { method: 'PATCH', body: { open } })
+    openDevices.value = r.open
+    confirmOff.value = false
+    toast.success(r.open ? 'Perangkat baru kini langsung bisa login' : `Pendaftaran otomatis dimatikan${r.revoked ? `, ${r.revoked} perangkat tamu dicabut` : ''}`)
+    await load()
+  } catch (e) { toast.error(errorMessage(e)) } finally { busy.value = false }
+}
+function toggleOpen() {
+  if (openDevices.value) confirmOff.value = true
+  else setOpen(true)
+}
 const active = computed(() => devices.value.filter((d) => !d.revoked_at))
 const revoked = computed(() => devices.value.filter((d) => d.revoked_at))
 
@@ -79,14 +100,26 @@ async function revoke() {
   <div class="flex-1 min-h-0 overflow-y-auto">
     <div class="max-w-3xl mx-auto p-4 lg:p-8">
       <PageHeader title="Perangkat" subtitle="Browser yang boleh dipakai untuk masuk dengan PIN" back="/kelola/pengguna" />
-      <p class="text-sm text-ink-2 mb-4">Untuk menambah perangkat: buka alamat aplikasi di perangkat baru, lalu Owner masuk dengan email & kata sandi. Cabut perangkat yang hilang atau tidak dipakai lagi.</p>
+      <div class="card p-4 mb-4 flex items-start gap-4" :class="openDevices && 'border-2 border-warning/60'">
+        <div class="flex-1">
+          <div class="font-semibold">Perangkat baru langsung bisa login</div>
+          <p class="text-sm text-ink-2 mt-1">Saat aktif, browser mana pun yang membuka alamat aplikasi otomatis terdaftar sebagai perangkat <b>Kasir</b> (cabang utama, bertanda <i>Tamu</i>) dan langsung ke layar PIN — cocok untuk demo.
+            Siapa pun yang tahu alamatnya bisa mencoba PIN, jadi tebakan PIN dibatasi per jaringan. Matikan setelah selesai; semua perangkat tamu ikut dicabut.</p>
+        </div>
+        <button type="button" role="switch" :aria-checked="openDevices" aria-label="Perangkat baru langsung bisa login" :disabled="busy"
+          class="relative mt-1 h-7 w-12 shrink-0 rounded-full transition" :class="openDevices ? 'bg-maroon' : 'bg-line'" @click="toggleOpen">
+          <span class="absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all" :class="openDevices ? 'left-[22px]' : 'left-0.5'" />
+        </button>
+      </div>
+      <p class="text-sm text-ink-2 mb-4">Untuk menambah perangkat<template v-if="openDevices"> selain perangkat tamu</template>: buka alamat aplikasi di perangkat baru, lalu Owner masuk dengan email & kata sandi. Cabut perangkat yang hilang atau tidak dipakai lagi.</p>
       <EmptyState v-if="!devices.length" :icon="MonitorSmartphone" title="Belum ada perangkat" />
       <ul class="card divide-y divide-line/50 mb-6">
         <li v-for="d in active" :key="d.id" class="flex items-center gap-3 px-4 py-3">
           <component :is="KIND[d.kind].icon" class="h-6 w-6 text-maroon shrink-0" />
           <div class="flex-1 min-w-0">
             <div class="font-semibold truncate">{{ d.name }} <span class="font-mono text-sm text-ink-2">{{ d.code }}</span>
-              <span v-if="d.current" class="ml-1 text-[11px] rounded-full bg-success/10 text-success px-2">Perangkat ini</span></div>
+              <span v-if="d.current" class="ml-1 text-[11px] rounded-full bg-success/10 text-success px-2">Perangkat ini</span>
+              <span v-if="d.auto_registered" class="ml-1 text-[11px] rounded-full bg-warning/15 text-ink px-2">Tamu</span></div>
             <div class="text-sm text-ink-2">{{ KIND[d.kind].label }}<template v-if="showBranches"> · {{ branchName(d.branch_id) }}</template> · {{ d.last_seen_at ? `terakhir aktif ${fmtDateTime(d.last_seen_at, session.timezone)}` : 'belum pernah aktif' }}</div>
           </div>
           <button v-if="showBranches" class="btn-ghost h-9" :aria-label="`Pindah cabang ${d.name}`" @click="moving = d; moveTo = d.branch_id">Cabang</button>
@@ -123,6 +156,9 @@ async function revoke() {
         <button class="btn-primary" :disabled="busy" @click="move">Pindahkan</button>
       </template>
     </UiModal>
+    <ConfirmDialog v-if="confirmOff" title="Matikan pendaftaran otomatis?" danger confirm-text="Matikan" :busy="busy"
+      :message="guestCount ? `Browser baru harus didaftarkan Owner lagi, dan ${guestCount} perangkat tamu dicabut (staf di sana harus keluar).` : 'Browser baru harus didaftarkan Owner lagi.'"
+      @confirm="setOpen(false)" @close="confirmOff = false" />
     <ConfirmDialog v-if="revoking" :title="`Cabut ${revoking.name}?`" danger confirm-text="Cabut" :busy="busy"
       :message="revoking.current ? 'Ini perangkat yang sedang Anda pakai. Setelah dicabut, perangkat ini harus didaftarkan ulang oleh Owner.' : 'Perangkat tidak bisa dipakai masuk lagi sampai didaftarkan ulang oleh Owner.'"
       @confirm="revoke" @close="revoking = null" />

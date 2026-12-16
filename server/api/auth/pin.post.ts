@@ -16,6 +16,13 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 403, statusMessage: 'Pengguna ini tidak ditugaskan di cabang perangkat ini' })
   }
 
+  // Perangkat tamu: batas tambahan per alamat IP (perangkat baru bisa dibuat siapa saja).
+  const ip = device.auto_registered ? clientIpHash(event) : null
+  if (ip) {
+    const ipLocked = await ipLockedUntil(db, ip, 'PIN')
+    if (ipLocked) throw createError({ statusCode: 429, statusMessage: 'Terlalu banyak PIN salah', data: { lockedUntil: ipLocked } })
+  }
+
   const { data: lockedUntil } = await db.rpc('login_locked_until', { p_device: device.id, p_staff: staff.id })
   if (lockedUntil) {
     throw createError({ statusCode: 429, statusMessage: 'Terlalu banyak PIN salah', data: { lockedUntil } })
@@ -24,6 +31,7 @@ export default defineEventHandler(async (event) => {
   const ok = isValidPin(pin) && (await verifyPin(pin, staff.pin_hash))
   const { data: rec, error: e2 } = await db.rpc('login_record', { p_device: device.id, p_staff: staff.id, p_ok: ok })
   if (e2) dbError(e2)
+  if (!ok && ip) await recordIpAttempt(db, ip, 'PIN', false)
   if (!ok) {
     if (rec?.locked_until) {
       throw createError({ statusCode: 429, statusMessage: 'Terlalu banyak PIN salah', data: { lockedUntil: rec.locked_until } })

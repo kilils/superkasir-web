@@ -33,6 +33,17 @@ PIN bawaan staf awal (**segera ganti**):
 
 Nomor nota per perangkat: `INV{yyMMdd}-{kode perangkat}-{urut}`, contoh `INV261215-K1-0001`.
 
+### Perangkat tamu (untuk demo)
+
+Owner bisa menyalakan **Kelola › Perangkat › "Perangkat baru langsung bisa login"**. Selama aktif, browser
+mana pun yang membuka alamat aplikasi otomatis terdaftar sebagai perangkat **Kasir** di cabang utama
+(nama `Tamu K…`, bertanda *Tamu*) dan langsung ke layar PIN — tanpa login email Owner.
+
+Karena siapa pun bisa membuat perangkat, ada batas tambahan per jaringan (alamat IP, disimpan sebagai hash):
+maks. 3 perangkat tamu baru per jaringan per jam (30 per jam untuk seluruh toko) dan maks. 10 PIN salah
+per 15 menit dari perangkat tamu. Tablet dapur & TV tetap didaftarkan Owner. **Matikan setelah demo**:
+semua perangkat tamu langsung dicabut (kecuali perangkat yang sedang dipakai Owner).
+
 ## Layar dapur
 
 - **Tablet Dapur** (perangkat jenis *Tablet Dapur* atau peran Dapur): kolom *Baru → Dimasak → Siap Diantar*, centang per item, tab **Menu Habis** (langsung terkunci di kasir). Bunyi notifikasi untuk pesanan baru/dibatalkan.

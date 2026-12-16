@@ -25,5 +25,10 @@ export default defineEventHandler(async () => {
     }
     dbError(error)
   }
-  return { needsSetup: !count, needsCode: !!cfg.setupCode }
+  let openDevices = false
+  if (count) {
+    const { data: store } = await db.from('stores').select('open_devices').order('created_at').limit(1).maybeSingle()
+    openDevices = !!store?.open_devices
+  }
+  return { needsSetup: !count, needsCode: !!cfg.setupCode, openDevices }
 })
